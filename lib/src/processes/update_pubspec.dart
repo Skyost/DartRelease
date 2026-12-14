@@ -22,7 +22,7 @@ class UpdatePubspecProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     }
     YamlEditor editor = YamlEditor(pubspecContent.rawContent);
     editor.update(['version'], newVersion.version.toString());
-    cmd.info('Writing version to "pubspec.yaml" and running `flutter pub get`...');
+    cmd.info('Writing version to "pubspec.yaml" and running `dart pub get`...');
 
     File pubspecFile = File('./pubspec.yaml');
     String newContent = editor.toString();

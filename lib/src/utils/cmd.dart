@@ -45,6 +45,7 @@ class Cmd {
     ProcessResult result = await Process.run(
       executable,
       arguments,
+      runInShell: Platform.isWindows,
       stderrEncoding: utf8,
       stdoutEncoding: utf8,
     );

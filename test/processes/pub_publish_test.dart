@@ -39,6 +39,18 @@ void main() {
     expect(output.output.toString(), isNot(contains('https://pub.dev/')));
   });
 
+  test('keeps the path of the configured package host in the published link', () async {
+    final output = RecordingStdout();
+    await IOOverrides.runZoned(
+      () => const PubPublishProcess().run(const _PublishCmd(), [
+        PubspecContent.fromYaml({'name': 'my_app', 'version': '1.2.3', 'publish_to': 'https://example.com/api/pub/'}, ''),
+      ]),
+      stdout: () => output,
+    );
+
+    expect(output.output.toString(), contains('Package : https://example.com/api/pub/packages/my_app.\n'));
+  });
+
   test('skips publication for private packages', () async {
     final result = await const PubPublishProcess().run(const _PublishCmd(), [
       PubspecContent.fromYaml({'name': 'my_app', 'version': '1.2.3', 'publish_to': 'none'}, ''),

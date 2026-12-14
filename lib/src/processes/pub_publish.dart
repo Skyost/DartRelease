@@ -35,7 +35,14 @@ class PubPublishProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     cmd.success('Done.');
     String? name = pubspecContent.name;
     if (name != null && name.isNotEmpty) {
-      Uri packageUrl = Uri.parse(pubspecContent.publishTo ?? 'https://pub.dev').replace(pathSegments: ['packages', name]);
+      Uri hostUrl = Uri.parse(pubspecContent.publishTo ?? 'https://pub.dev');
+      Uri packageUrl = hostUrl.replace(
+        pathSegments: [
+          ...hostUrl.pathSegments.where((segment) => segment.isNotEmpty),
+          'packages',
+          name,
+        ],
+      );
       cmd.success('Package : $packageUrl.');
     }
     return const ReleaseProcessResultSuccess(
