@@ -19,7 +19,7 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
     List<String> types = options.ignoredTypes ?? (options.assumeYes ? config.defaultIgnoredTypes : _askList(cmd, 'types', config.defaultIgnoredTypes));
 
     List<String> hashes = options.ignoredHashes ?? [];
-    bool hideCommits = options.ignoredHashes == null && !options.assumeYes && cmd.askQuestion('Do you want to ignore some other specific commits ?', defaultAnswer: false);
+    bool hideCommits = options.ignoredHashes == null && !options.assumeYes && cmd.askQuestionWithDefault('Do you want to ignore some other specific commits ?', defaultAnswer: false);
     if (hideCommits) {
       ChangeLogEntry? changeLogEntry = findValue<ChangeLogEntry>(previousValues)?.filter(
         ignoredScopes: scopes,

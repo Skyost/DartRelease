@@ -247,5 +247,5 @@ class _FailingQuestionCmd extends Cmd {
   const _FailingQuestionCmd() : super(verbose: false);
 
   @override
-  bool askQuestion(String question, {bool defaultAnswer = true}) => throw StateError('Unexpected question: $question');
+  bool askQuestion(String question) => throw StateError('Unexpected question: $question');
 }

@@ -66,7 +66,7 @@ class _PublishCmd extends Cmd {
   const _PublishCmd({this.exitCode = 0}) : super(verbose: false);
 
   @override
-  bool askQuestion(String question, {bool defaultAnswer = true}) => true;
+  bool askQuestion(String question) => true;
 
   @override
   Future<ProcessResult> run({required String executable, List<String> arguments = const []}) async {

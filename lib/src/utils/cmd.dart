@@ -75,13 +75,16 @@ class Cmd {
   /// Reads a line from [stdin].
   String? readLine() => stdin.readLineSync(encoding: utf8)?.trim();
 
-  /// Asks a Y/N question.
+  /// Asks a Y/N question, defaulting to yes on an empty line.
+  bool askQuestion(String question) => askQuestionWithDefault(question, defaultAnswer: true);
+
+  /// Asks a Y/N question with an explicit default.
   ///
   /// If [assumeYes] is `true`, the answer is always "yes".
   /// Otherwise, an empty answer selects [defaultAnswer]. When [stdin] is closed (eg. in a
   /// non-interactive environment), the answer is always "no", so that nothing
   /// is done without an explicit consent.
-  bool askQuestion(String question, {bool defaultAnswer = true}) {
+  bool askQuestionWithDefault(String question, {required bool defaultAnswer}) {
     if (assumeYes) {
       info('$question Yes.');
       return true;

@@ -78,8 +78,10 @@ class TagCreated with ReleaseProcessResultValue {
   /// The version of the tag.
   final Version version;
 
-  /// The tag name.
-  final String name;
+  final String? _name;
+
+  /// The tag name, defaulting to the unprefixed version for older callers.
+  String get name => _name ?? version.buildTagName();
 
   /// Whether the tag has been pushed.
   final bool pushed;
@@ -87,7 +89,7 @@ class TagCreated with ReleaseProcessResultValue {
   /// Creates a new [TagCreated] instance.
   const TagCreated({
     required this.version,
-    required this.name,
+    this._name,
     this.pushed = false,
   });
 }

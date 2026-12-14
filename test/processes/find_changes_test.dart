@@ -212,7 +212,7 @@ class _InitialReleaseCmd extends Cmd {
   _InitialReleaseCmd({required this.tagExists}) : super(verbose: false);
 
   @override
-  bool askQuestion(String question, {bool defaultAnswer = true}) => true;
+  bool askQuestion(String question) => true;
 
   @override
   String? readLine() => 'Y';

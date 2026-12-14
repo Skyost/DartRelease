@@ -15,7 +15,7 @@ void main() {
 
     test('uses the default answer when the input is empty', () {
       expect(ScriptedCmd(answers: ['']).askQuestion('Question ?'), isTrue);
-      expect(ScriptedCmd(answers: ['']).askQuestion('Question ?', defaultAnswer: false), isFalse);
+      expect(ScriptedCmd(answers: ['']).askQuestionWithDefault('Question ?', defaultAnswer: false), isFalse);
     });
 
     test('asks again until the answer is understood', () {
@@ -26,7 +26,7 @@ void main() {
 
     test('answers yes without asking in non-interactive mode', () {
       final ScriptedCmd cmd = ScriptedCmd(assumeYes: true);
-      expect(cmd.askQuestion('Question ?', defaultAnswer: false), isTrue);
+      expect(cmd.askQuestionWithDefault('Question ?', defaultAnswer: false), isTrue);
       expect(cmd.prompts, isEmpty);
     });
 

@@ -153,7 +153,7 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
 
 /// The result of the [CreateGithubReleaseProcess].
 class GithubReleaseCreated with ReleaseProcessResultValue {
-  /// The name of the tag created along with the release.
+  /// The name of the tag created along with the release, if supplied.
   final String tagName;
 
   /// Whether the tags were fetched.
@@ -161,7 +161,7 @@ class GithubReleaseCreated with ReleaseProcessResultValue {
 
   /// Creates a new [GithubReleaseCreated] instance.
   const GithubReleaseCreated({
-    required this.tagName,
+    this.tagName = '',
     required this.fetchResult,
   });
 }

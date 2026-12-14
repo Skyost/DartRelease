@@ -7,6 +7,13 @@ import 'package:test/test.dart';
 import '../support/scripted_cmd.dart';
 
 void main() {
+  test('accepts the result constructors from 0.2.0', () {
+    final tag = TagCreated(version: Version.parse('1.2.3-rc.1+4'));
+    const release = GithubReleaseCreated(fetchResult: true);
+    expect(tag.name, '1.2.3-rc.1');
+    expect(release.fetchResult, isTrue);
+  });
+
   PubspecContent pubspecContent({String? tagPrefix}) => PubspecContent.fromYaml({
     'version': '1.0.0',
     if (tagPrefix != null)
