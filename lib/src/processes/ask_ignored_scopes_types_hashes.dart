@@ -1,5 +1,6 @@
 import 'package:release/src/processes/processes.dart';
 import 'package:release/src/utils/cmd.dart';
+import 'package:release/src/utils/string.dart';
 
 /// A process that asks the user to enter a comma separated list of scopes, types and hashes to ignore.
 class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantReleaseProcess {
@@ -38,7 +39,7 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
       cmd.info('Please enter a comma separated list of hashes to hide.');
       String? input = cmd.readLine();
       if (input != null) {
-        hashes = parseCommaSeparatedHashes(input);
+        hashes = input.parseCommaSeparatedHashes();
         if (hashes.isNotEmpty) {
           cmd.info('${hashes.length} ${hashes.length > 1 ? 'commits' : 'commit'} will be hidden.');
         }
@@ -67,23 +68,12 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
     if (input.toLowerCase() == 'none') {
       return [];
     }
-    return parseCommaSeparatedList(input);
+    return input.parseCommaSeparatedList();
   }
 
   /// Reads the process configuration from the pubspec.yaml file.
   _AskIgnoredScopesAndTypesProcessConfig _readConfig(PubspecContent pubspecContent) => _AskIgnoredScopesAndTypesProcessConfig.fromYaml(readConfig(pubspecContent));
 }
-
-/// Parses a comma separated list, trimming and removing empty values.
-List<String> parseCommaSeparatedList(String input) => [
-  for (String value in input.split(','))
-    if (value.trim().isNotEmpty) value.trim(),
-];
-
-/// Parses a comma separated list of commit hashes, removing the optional leading `#`.
-List<String> parseCommaSeparatedHashes(String input) => [
-  for (String hash in parseCommaSeparatedList(input)) hash.startsWith('#') ? hash.substring(1) : hash,
-];
 
 /// Holds the process configuration fields.
 class _AskIgnoredScopesAndTypesProcessConfig {
