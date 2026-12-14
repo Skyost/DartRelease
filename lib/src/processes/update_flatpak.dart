@@ -32,7 +32,11 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
 
     cmd.info('Updating "${config.flatpakPath}"...');
 
-    ChangeLogEntry? changeLogEntry = findValue<ChangeLogEntry>(previousValues);
+    ChangeLogEntry? changeLogEntry = findValue<ChangeLogEntry>(previousValues)?.filter(
+      ignoredScopes: ignoredScopesTypesHashes.scopes,
+      ignoredTypes: ignoredScopesTypesHashes.types,
+      ignoredHashes: ignoredScopesTypesHashes.hashes,
+    );
     String? githubRepository = readGithubRepository(pubspecContent);
     String formatDate(DateTime date) {
       String month = date.month.toString().padLeft(2, '0');
@@ -40,7 +44,7 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return '${date.year}-$month-$day';
     }
 
-    XmlElement? release = XmlElement(
+    XmlElement release = XmlElement(
       const XmlName.parts('release'),
       [
         XmlAttribute(const XmlName.parts('version'), newVersion.version.buildName(includePreRelease: true)),
@@ -57,7 +61,7 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
               XmlText('https://github.com/$githubRepository/releases/tag/${newVersion.version.buildTagName(prefix: readGitConfig(pubspecContent).tagPrefix)}'),
             ],
           ),
-        if (changeLogEntry != null)
+        if (changeLogEntry != null && !changeLogEntry.isEmpty)
           XmlElement(
             const XmlName.parts('description'),
             [
@@ -65,11 +69,7 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
             ],
             [
               _generateDescription(
-                changeLogEntry: changeLogEntry.filter(
-                  ignoredScopes: ignoredScopesTypesHashes.scopes,
-                  ignoredTypes: ignoredScopesTypesHashes.types,
-                  ignoredHashes: ignoredScopesTypesHashes.hashes,
-                ),
+                changeLogEntry: changeLogEntry,
               ),
             ],
           ),
@@ -77,19 +77,9 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     );
 
     XmlDocument document = XmlDocument.parse(flatpakFile.readAsStringSync());
-    XmlElement? releases = document.rootElement.findElements('releases').firstOrNull;
-    if (releases == null) {
-      releases = XmlElement(
-        const XmlName.parts('releases'),
-        [],
-        [release],
-      );
-      document.rootElement.children.add(releases);
-    } else {
-      releases.children.insert(0, release);
-    }
+    _insertRelease(document, release);
 
-    String newContent = document.toXmlString(pretty: true);
+    String newContent = document.toXmlString();
     flatpakFile.writeAsStringSync(newContent);
     cmd.success('Done.');
 
@@ -103,6 +93,79 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
 
   /// Reads the process configuration from the pubspec.yaml file.
   _UpdateFlatpakProcessConfig _readConfig(PubspecContent pubspecContent) => _UpdateFlatpakProcessConfig.fromYaml(readConfig(pubspecContent));
+
+  /// Inserts the [release] element at the top of the `releases` element of the [document]
+  /// (creating it if needed), while preserving the existing formatting.
+  void _insertRelease(XmlDocument document, XmlElement release) {
+    XmlElement root = document.rootElement;
+    String rootIndentation = _readIndentation(root) ?? '';
+    XmlElement? releases = root.findElements('releases').firstOrNull;
+    if (releases == null) {
+      String releasesIndentation = _readIndentation(root.childElements.firstOrNull) ?? '$rootIndentation  ';
+      String releaseIndentation = '$releasesIndentation${_readIndentationUnit(rootIndentation, releasesIndentation)}';
+      releases = XmlElement(
+        const XmlName.parts('releases'),
+        [],
+        [
+          XmlText('\n$releaseIndentation'),
+          _format(release, releaseIndentation, _readIndentationUnit(rootIndentation, releasesIndentation)),
+          XmlText('\n$releasesIndentation'),
+        ],
+      );
+      List<XmlNode> nodes = [XmlText('\n$releasesIndentation'), releases];
+      XmlNode? lastChild = root.children.lastOrNull;
+      if (lastChild is XmlText && lastChild.value.trim().isEmpty) {
+        root.children.insertAll(root.children.length - 1, nodes);
+      } else {
+        root.children.addAll([...nodes, XmlText('\n$rootIndentation')]);
+      }
+      return;
+    }
+
+    String releasesIndentation = _readIndentation(releases) ?? '$rootIndentation  ';
+    XmlElement? firstRelease = releases.childElements.firstOrNull;
+    String? releaseIndentation = _readIndentation(firstRelease);
+    String unit = releaseIndentation == null ? _readIndentationUnit(rootIndentation, releasesIndentation) : _readIndentationUnit(releasesIndentation, releaseIndentation);
+    if (firstRelease == null || releaseIndentation == null) {
+      releaseIndentation = '$releasesIndentation$unit';
+      releases.children.insertAll(0, [
+        XmlText('\n$releaseIndentation'),
+        _format(release, releaseIndentation, unit),
+        if (firstRelease == null) XmlText('\n$releasesIndentation'),
+      ]);
+      return;
+    }
+    releases.children.insertAll(releases.children.indexOf(firstRelease), [
+      _format(release, releaseIndentation, unit),
+      XmlText('\n$releaseIndentation'),
+    ]);
+  }
+
+  /// Reads the indentation of the given [node], using the whitespace that precedes it.
+  /// Returns `null` if it cannot be determined.
+  String? _readIndentation(XmlNode? node) {
+    XmlNode? previous = node?.previousSibling;
+    if (previous is! XmlText || !previous.value.contains('\n')) {
+      return null;
+    }
+    String indentation = previous.value.substring(previous.value.lastIndexOf('\n') + 1);
+    return indentation.trim().isEmpty ? indentation : null;
+  }
+
+  /// Reads the indentation unit, using the [parentIndentation] and the [childIndentation].
+  /// Defaults to two spaces.
+  String _readIndentationUnit(String parentIndentation, String childIndentation) {
+    if (childIndentation.length > parentIndentation.length && childIndentation.startsWith(parentIndentation)) {
+      return childIndentation.substring(parentIndentation.length);
+    }
+    return '  ';
+  }
+
+  /// Formats the [element], so that it can be inserted at the given [indentation].
+  XmlElement _format(XmlElement element, String indentation, String unit) {
+    String formatted = element.toXmlString(pretty: true, indent: unit).replaceAll('\n', '\n$indentation');
+    return XmlDocumentFragment.parse(formatted).firstElementChild!.copy();
+  }
 
   /// Generates the description of a given changelog entry.
   XmlElement _generateDescription({
