@@ -59,6 +59,10 @@ If a process fails before the changes are committed, the modified files are rest
 | `-v`, `--verbose`   | Shows more detailed logs (including the commands that are run).                                                   |
 | `-h`, `--help`      | Prints the help message.                                                                                          |
 
+With `--processes`, list each step once and include its prerequisites in execution order.
+The CLI checks the entire list before running the first step. An invalid selection exits
+with code `64`. Include `check-tag` after `new-version` when preparing a tagged release.
+
 For example :
 
 ```shell

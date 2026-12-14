@@ -53,8 +53,8 @@ mixin ReleaseProcess {
 
   /// Parses a comma separated list of process ids.
   ///
-  /// Throws an [ArgumentError] if an id is unknown, so that a typo does not
-  /// silently run unwanted processes.
+  /// Throws an [ArgumentError] for unknown, repeated or missing steps before
+  /// any of the selected processes can change files or create tags.
   static List<ReleaseProcess> parseIds(String ids) {
     List<ReleaseProcess> result = [];
     List<String> unknownIds = [];
@@ -76,7 +76,38 @@ mixin ReleaseProcess {
     if (result.isEmpty) {
       throw ArgumentError('No process id given.');
     }
+    _validateSelection(result);
     return result;
+  }
+
+  /// Validates only the built-in CLI steps. Library users may supply their own
+  /// processes that produce the same result values.
+  static void _validateSelection(List<ReleaseProcess> processes) {
+    final selected = <String>{};
+    for (final process in processes) {
+      if (selected.contains(process.id)) {
+        throw ArgumentError('Duplicate process "${process.id}".');
+      }
+      final requiredIds = <String>[
+        if (process is PubspecDependantReleaseProcess) 'read-pubspec',
+        ...switch (process) {
+          NewVersionProcess() => ['find-changes'],
+          CheckTagProcess() || UpdatePubspecProcess() || UpdateSnapcraftProcess() => ['new-version'],
+          WriteChangelogProcess() || UpdateFlatpakProcess() => ['new-version', 'ask-ignored-scopes-types-hashes'],
+          CreateGithubReleaseProcess() || CreateTagProcess() => ['new-version', 'commit-and-push'],
+          _ => <String>[],
+        },
+      ];
+      final missing = requiredIds.where((id) => !selected.contains(id));
+      if (missing.isNotEmpty) {
+        throw ArgumentError('Process "${process.id}" requires these earlier steps: ${missing.join(', ')}.');
+      }
+      const writers = ['write-changelog', 'update-pubspec', 'update-flatpak', 'update-snapcraft'];
+      if (process is CommitAndPushProcess && !writers.any(selected.contains)) {
+        throw ArgumentError('Process "${process.id}" requires a previous file update (${writers.join(', ')}).');
+      }
+      selected.add(process.id);
+    }
   }
 }
 

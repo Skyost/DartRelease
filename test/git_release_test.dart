@@ -91,6 +91,15 @@ void main() {
     expect(await git(['tag']), '1.2.3');
   });
 
+  test('invalid selections fail before running even the first selected step', () async {
+    await git(['tag', '-d', '1.2.3']);
+    final result = await release(['--processes', 'find-changes,write-changelog']);
+    expect(result.exitCode, 64);
+    expect(result.stderr, contains('read-pubspec'));
+    expect(result.stderr, contains('new-version'));
+    expect(await git(['tag']), isEmpty);
+  });
+
   test('an existing local tag blocks the release before any commit or push', () async {
     final head = await git(['rev-parse', 'HEAD']);
     final result = await release(['--version', '1.2.3+5']);

@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 void main() {
   group('ReleaseProcess.parseIds', () {
     test('parses known ids, keeping their order', () {
-      expect(ReleaseProcess.parseIds('write-changelog, read-pubspec'), [const WriteChangelogProcess(), const ReadPubspecProcess()]);
+      expect(ReleaseProcess.parseIds('find-changes, read-pubspec'), [const FindChangesProcess(), const ReadPubspecProcess()]);
     });
 
     test('every default process can be selected by its id', () {
@@ -17,6 +17,20 @@ void main() {
 
     test('rejects an empty list', () {
       expect(() => ReleaseProcess.parseIds(' , '), throwsArgumentError);
+    });
+
+    test('rejects missing, late and repeated prerequisites', () {
+      for (final ids in [
+        'write-changelog',
+        'write-changelog,read-pubspec',
+        'read-pubspec,new-version,find-changes',
+        'read-pubspec,find-changes,new-version,write-changelog',
+        'read-pubspec,find-changes,new-version,create-tag',
+        'read-pubspec,commit-and-push',
+        'read-pubspec,pub-publish,pub-publish',
+      ]) {
+        expect(() => ReleaseProcess.parseIds(ids), throwsArgumentError, reason: ids);
+      }
     });
   });
 
