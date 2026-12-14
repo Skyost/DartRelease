@@ -25,6 +25,7 @@ previous ones have produced (eg. the new version), and is skipped when it has no
 | `check-repository`                | Checks that the repository is ready for a release (see [Checks](#checks)). Fails before anything is modified.                                                  | All repository checks are disabled.                              |
 | `find-changes`                    | Finds the last tag, and reads the Conventional Commits made since then. If there is no tag at all, proposes to create a `0.0.0` tag on the first commit.        | Never.                                                           |
 | `new-version`                     | Proposes a new version (see [Version](#version)), that you can accept or replace.                                                                              | No changes have been read.                                       |
+| `check-tag`                       | Checks the tag name and rejects existing tags locally and on the configured remote before writing release files.                                               | No new version has been chosen.                                  |
 | `ask-ignored-scopes-types-hashes` | Asks for the commit scopes, types and hashes to hide from the changelog.                                                                                       | Never.                                                           |
 | `write-changelog`                 | Adds an entry at the top of _CHANGELOG.md_ (creating it if needed).                                                                                            | No new version has been chosen.                                  |
 | `update-pubspec`                  | Writes the new version to _pubspec.yaml_, and runs `dart pub get`.                                                                                             | No new version has been chosen.                                  |
@@ -163,10 +164,16 @@ another version when it is proposed, or use the `--version` option.
 | `newVersionCommitMessage` | The message of the release commit.                                                                                                     |
 | `remoteName`              | The name of the Git remote to push to.                                                                                                 |
 | `branch`                  | The branch to push, and to release from (see [Checks](#checks)). Defaults to the current branch.                                       |
-| `tagPrefix`               | The prefix of the version tags (eg. `v` for `v1.2.0`). Only the tags starting with it are considered when looking for the last release. |
+| `tagPrefix`               | The prefix of the version tags (eg. `v` for `v1.2.0`). Used when looking up the last release and creating the new tag. |
 
 Tags are named after the version, including its pre-release but not its build number (eg.
-`1.2.0-beta.1` for the `1.2.0-beta.1+4` version).
+`1.2.0-beta.1` for the `1.2.0-beta.1+4` version). If no tag matches the prefix, the tool looks for a reachable tag
+ending in the current package version. This lets you switch prefixes without restarting at
+`0.1.0`.
+
+The `check-tag` step also runs during previews. It uses `git ls-remote` to check the tag on
+the configured remote without fetching it. If that remote exists but cannot be queried,
+the release stops before writing any files.
 
 > [!NOTE]  
 > The `git.remote` field, used by previous versions to configure the branch to push, is still

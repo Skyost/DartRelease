@@ -14,6 +14,7 @@ mixin ReleaseProcess {
     CheckRepositoryProcess(),
     FindChangesProcess(),
     NewVersionProcess(),
+    CheckTagProcess(),
     AskIgnoredScopesTypesHashesProcess(),
     WriteChangelogProcess(),
     UpdatePubspecProcess(),

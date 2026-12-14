@@ -12,23 +12,54 @@ class Git {
     required this.cmd,
   });
 
-  /// Finds the last tag of the current git repository.
-  /// If [prefix] is not empty, only the tags starting with it are considered.
-  Future<String?> findLastTag({String prefix = ''}) async {
+  /// Finds the closest reachable version tag, ignoring unrelated labels.
+  Future<String?> findLastTag({String prefix = '', String? currentVersion}) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
       arguments: [
         'describe',
         '--tags',
         '--abbrev=0',
-        if (prefix.isNotEmpty) '--match=$prefix*',
+        if (currentVersion != null) '--match=*$currentVersion' else '--match=$prefix[0-9]*.[0-9]*.[0-9]*',
       ],
     );
     if (result.exitCode != 0) {
       return null;
     }
     String tag = result.stdout.toString().trim();
+    if (currentVersion != null && !RegExp('(^|[^0-9])${RegExp.escape(currentVersion)}\$').hasMatch(tag)) {
+      return null;
+    }
     return tag.isEmpty ? null : tag;
+  }
+
+  /// Checks the exact tag ref locally and, when configured, on the push remote.
+  Future<String?> tagConflict(String name, String remote) async {
+    final ref = 'refs/tags/$name';
+    final format = await cmd.run(executable: 'git', arguments: ['check-ref-format', ref]);
+    if (format.exitCode != 0 || name.startsWith('-')) {
+      return 'Invalid Git tag "$name".';
+    }
+    final local = await cmd.run(executable: 'git', arguments: ['show-ref', '--verify', '--quiet', ref]);
+    if (local.exitCode == 0) {
+      return 'Tag "$name" already exists locally.';
+    }
+    if (local.exitCode != 1) {
+      return 'Cannot check local tag "$name".';
+    }
+    final remotes = await cmd.run(executable: 'git', arguments: ['remote']);
+    if (remotes.exitCode != 0) {
+      return 'Cannot list Git remotes.';
+    }
+    if (!remotes.stdout.toString().split(RegExp(r'\r?\n')).contains(remote)) {
+      return null;
+    }
+    final result = await cmd.run(executable: 'git', arguments: ['ls-remote', '--exit-code', '--refs', '--tags', remote, ref]);
+    return switch (result.exitCode) {
+      0 => 'Tag "$name" already exists on "$remote".',
+      2 => null,
+      _ => 'Cannot check tag "$name" on "$remote".',
+    };
   }
 
   /// Creates the initial tag on the first commit.

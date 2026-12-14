@@ -8,6 +8,15 @@ void main() {
   late Directory remote;
   late File pubspec;
   late String original;
+  late File cli;
+
+  setUpAll(() async {
+    final build = Directory.systemTemp.createTempSync('release_cli_test_');
+    addTearDown(() => build.deleteSync(recursive: true));
+    cli = File('${build.path}/release.dill');
+    final result = await Process.run('dart', ['compile', 'kernel', 'bin/release.dart', '-o', cli.path], runInShell: Platform.isWindows);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  });
 
   Future<ProcessResult> run(String executable, List<String> arguments) => Process.run(
     executable,
@@ -28,12 +37,7 @@ void main() {
     return result.stdout.toString().trim();
   }
 
-  Future<ProcessResult> release([List<String> args = const []]) => run('dart', [
-    '--packages=${File('.dart_tool/package_config.json').absolute.path}',
-    File('bin/release.dart').absolute.path,
-    '--yes',
-    ...args,
-  ]);
+  Future<ProcessResult> release([List<String> args = const []]) => run('dart', [cli.path, '--yes', ...args]);
 
   Future<void> reject(String hook) async {
     final file = File('${directory.path}/.git/hooks/$hook');
@@ -85,5 +89,36 @@ void main() {
     expect(await git(['show', 'origin/main:pubspec.yaml']), contains('version: 1.2.3'));
     expect(await git(['status', '--porcelain']), isEmpty);
     expect(await git(['tag']), '1.2.3');
+  });
+
+  test('an existing local tag blocks the release before any commit or push', () async {
+    final head = await git(['rev-parse', 'HEAD']);
+    final result = await release(['--version', '1.2.3+5']);
+    expect(result.exitCode, 1);
+    expect(result.stderr, contains('Tag "1.2.3" already exists locally'));
+    expect(await git(['rev-parse', 'HEAD']), head);
+    expect(await git(['rev-parse', 'origin/main']), head);
+    expect(await git(['status', '--porcelain']), isEmpty);
+  });
+
+  test('a preview detects remote-only collisions without fetching tags or writing files', () async {
+    await git(['--git-dir=${remote.path}', 'tag', '1.2.4', 'main']);
+    final result = await release(['--dry-run']);
+    expect(result.exitCode, 1);
+    expect(result.stderr, contains('Tag "1.2.4" already exists on "origin"'));
+    expect(await git(['tag']), '1.2.3');
+    expect(await git(['status', '--porcelain', '--ignored']), isEmpty);
+  });
+
+  test('switching prefixes uses the current release and pushes the next tag on the correct commit', () async {
+    pubspec.writeAsStringSync('${original}release:\n  git:\n    tagPrefix: v\n');
+    await git(['commit', '-am', 'chore: Prefix tags.']);
+    final result = await release();
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    expect(pubspec.readAsStringSync(), contains('version: 1.2.4'));
+    final head = await git(['rev-parse', 'HEAD']);
+    expect(await git(['--git-dir=${remote.path}', 'rev-list', '-1', 'v1.2.4']), head);
+    expect(await git(['rev-parse', 'origin/main']), head);
+    expect(await git(['status', '--porcelain']), isEmpty);
   });
 }

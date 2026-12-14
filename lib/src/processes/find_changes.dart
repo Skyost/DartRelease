@@ -24,6 +24,10 @@ class FindChangesProcess with ReleaseProcess {
     String tagPrefix = GitConfig.fromYaml(pubspecContent?.releaseConfig ?? {}).tagPrefix;
     String initialTag = Version.none.buildTagName(prefix: tagPrefix);
     String? lastTag = await git.findLastTag(prefix: tagPrefix);
+    if (lastTag == null && pubspecContent != null) {
+      // When switching prefixes, use the existing release of this package as the baseline.
+      lastTag = await git.findLastTag(currentVersion: pubspecContent.version.buildTagName());
+    }
     bool isInitialRelease = lastTag == initialTag;
     if (lastTag == null) {
       bool createInitialTag = cmd.askQuestion('Cannot find any tag. Do you want to create an initial "$initialTag" tag on the first commit ?');

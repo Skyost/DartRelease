@@ -66,7 +66,7 @@ void main() {
       final ScriptedCmd cmd = ScriptedCmd(
         answers: ['y'],
         onRun: (executable, arguments) => switch (arguments.first) {
-          'describe' => ProcessResult(0, arguments.contains('--match=v*') && tagCreated ? 0 : 128, 'v0.0.0\n', ''),
+          'describe' => ProcessResult(0, arguments.contains('--match=v[0-9]*.[0-9]*.[0-9]*') && tagCreated ? 0 : 128, 'v0.0.0\n', ''),
           'log' => ProcessResult(0, 0, 'abcdef0 feat: Add something.\n', ''),
           'tag' => ProcessResult(0, (tagCreated = true) ? 0 : 1, '', ''),
           _ => ProcessResult(0, 0, '', ''),
