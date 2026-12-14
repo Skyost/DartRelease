@@ -169,7 +169,7 @@ class CheckPackageProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     if (result.exitCode != 0) {
       return ReleaseProcessResultError(error: '`dart pub publish --dry-run` failed (${result.exitCode}).\n$output');
     }
-    if (output.startsWith('Package validation found')) {
+    if (output.startsWith('Package validation found') && !_onlyReportsReleaseFiles(output, previousValues)) {
       cmd.warning(output);
     }
     cmd.success('Done.');
@@ -181,6 +181,44 @@ class CheckPackageProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     String output = [result.stdout.toString().trim(), result.stderr.toString().trim()].where((output) => output.isNotEmpty).join('\n');
     int validationIndex = output.indexOf('Package validation found');
     return validationIndex == -1 ? output : output.substring(validationIndex);
+  }
+
+  /// Whether the only issue reported by pub is about checked-in files that have been modified by the previous processes.
+  /// These files are expected to be modified at this point, as they are only committed later.
+  /// If the output cannot be parsed, returns `false` so that it is still reported.
+  bool _onlyReportsReleaseFiles(String output, List<ReleaseProcessResultValue> previousValues) {
+    Set<String> releaseFiles = {
+      for (ReleaseProcessModifiedFiles value in previousValues.whereType<ReleaseProcessModifiedFiles>())
+        for (String file in value.modifiedFiles) _normalizePath(file),
+    };
+    List<String> lines = output.split('\n');
+    List<int> issues = [
+      for (int i = 0; i < lines.length; i++)
+        if (lines[i].startsWith('* ')) i,
+    ];
+    if (issues.length != 1 || !lines[issues.single].contains('modified in git')) {
+      return false;
+    }
+    int filesIndex = lines.indexWhere((String line) => line.trim() == 'Modified files:', issues.single);
+    if (filesIndex == -1) {
+      return false;
+    }
+    List<String> modifiedFiles = lines
+        .skip(filesIndex + 1)
+        .skipWhile((String line) => line.trim().isEmpty)
+        .takeWhile((String line) => line.trim().isNotEmpty)
+        .map((String line) => _normalizePath(line.trim()))
+        .toList();
+    return modifiedFiles.isNotEmpty && modifiedFiles.every(releaseFiles.contains);
+  }
+
+  /// Normalizes the given relative [path], so that it can be compared with the paths listed by pub.
+  String _normalizePath(String path) {
+    String normalized = path.replaceAll('\\', '/');
+    while (normalized.startsWith('./')) {
+      normalized = normalized.substring(2);
+    }
+    return normalized;
   }
 }
 

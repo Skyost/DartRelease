@@ -105,6 +105,49 @@ void main() {
     });
   }
 
+  group('modified files warning', () {
+    String output(List<String> files, {String other = ''}) => [
+      'Package validation found the following potential issue${other.isEmpty ? '' : 's'}:',
+      '* ${files.length} checked-in files are modified in git.',
+      '',
+      '  Usually you want to publish from a clean git state.',
+      '',
+      '  Modified files:',
+      '',
+      for (final file in files) '  $file',
+      '',
+      '  Run `git status` for more information.',
+      if (other.isNotEmpty) '* $other',
+      '',
+      'Package has 1 warning.',
+    ].join('\n');
+
+    final previousValues = [
+      pubspecContent(),
+      const PubspecUpdated(newContent: '', originalContents: {}),
+      const MarkdownEntryContent(content: '', originalContents: {}),
+      const FlatpakUpdated(flatpakPath: './flatpak/app.yaml', newContent: '', originalContents: {}),
+    ];
+
+    Future<List<String>> check(String stdout) async {
+      final cmd = ScriptedCmd(onRun: (_, _) => ProcessResult(0, 0, stdout, ''));
+      expect(await const CheckPackageProcess().run(cmd, previousValues), isA<ReleaseProcessResultSuccess<PackageChecked>>());
+      return cmd.messages;
+    }
+
+    test('is hidden when only the files written by the release are modified', () async {
+      expect(await check(output(['CHANGELOG.md', 'pubspec.yaml', 'flatpak/app.yaml'])), isNot(contains(contains('Modified files'))));
+    });
+
+    test('is kept when another file is modified', () async {
+      expect(await check(output(['CHANGELOG.md', 'lib/main.dart'])), contains(contains('lib/main.dart')));
+    });
+
+    test('is kept along with the other issues', () async {
+      expect(await check(output(['CHANGELOG.md'], other: 'Your package is quite large.')), contains(contains('quite large')));
+    });
+  });
+
   test('skips validation for private packages and disabled checks', () async {
     final cmd = ScriptedCmd();
     for (final content in [

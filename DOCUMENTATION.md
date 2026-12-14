@@ -208,7 +208,8 @@ the release stops before writing any files.
 
 The first three checks are made by the `check-repository` process, before anything is modified.
 The last one is made by the `check-package` process, once the files have been updated but before
-they are committed. Set `checks: false` to disable all of them.
+they are committed. Pub's warning about modified files is not shown when it only lists the files
+written by the release. Set `checks: false` to disable all of them.
 
 | Field              | Description                                                                                                             |
 |--------------------|-------------------------------------------------------------------------------------------------------------------------|
