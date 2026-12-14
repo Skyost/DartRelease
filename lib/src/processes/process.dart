@@ -83,12 +83,12 @@ mixin ReleaseProcess {
   /// Validates only the built-in CLI steps. Library users may supply their own
   /// processes that produce the same result values.
   static void _validateSelection(List<ReleaseProcess> processes) {
-    final selected = <String>{};
-    for (final process in processes) {
+    Set<String> selected = {};
+    for (ReleaseProcess process in processes) {
       if (selected.contains(process.id)) {
         throw ArgumentError('Duplicate process "${process.id}".');
       }
-      final requiredIds = <String>[
+      List<String> requiredIds = [
         if (process is PubspecDependantReleaseProcess) 'read-pubspec',
         ...switch (process) {
           NewVersionProcess() => ['find-changes'],
@@ -98,11 +98,11 @@ mixin ReleaseProcess {
           _ => <String>[],
         },
       ];
-      final missing = requiredIds.where((id) => !selected.contains(id));
+      Iterable<String> missing = requiredIds.where((String id) => !selected.contains(id));
       if (missing.isNotEmpty) {
         throw ArgumentError('Process "${process.id}" requires these earlier steps: ${missing.join(', ')}.');
       }
-      const writers = ['write-changelog', 'update-pubspec', 'update-flatpak', 'update-snapcraft'];
+      const List<String> writers = ['write-changelog', 'update-pubspec', 'update-flatpak', 'update-snapcraft'];
       if (process is CommitAndPushProcess && !writers.any(selected.contains)) {
         throw ArgumentError('Process "${process.id}" requires a previous file update (${writers.join(', ')}).');
       }

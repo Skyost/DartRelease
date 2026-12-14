@@ -50,12 +50,12 @@ class CreateTagProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return ReleaseProcessResultError(error: 'Tag creation failed.');
     }
     cmd.success('Done.');
-    final localTag = TagCreated(version: newVersion.version, name: tagName);
+    TagCreated localTag = TagCreated(version: newVersion.version, name: tagName);
     if (!commitPushResult.pushed) {
       cmd.info('Don\'t forget to push the tag along with your changes (eg. `git push --follow-tags`).');
       return ReleaseProcessResultSuccess(value: localTag);
     }
-    final ref = 'refs/tags/$tagName';
+    String ref = 'refs/tags/$tagName';
     try {
       if (!cmd.askQuestion('Do you want to push the tag ?')) {
         return ReleaseProcessResultSuccess(value: localTag);
@@ -86,6 +86,7 @@ class TagCreated with ReleaseProcessResultValue {
   /// The version of the tag.
   final Version version;
 
+  /// The tag name, if given.
   final String? _name;
 
   /// The tag name, defaulting to the unprefixed version for older callers.

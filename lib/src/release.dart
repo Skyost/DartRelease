@@ -75,11 +75,11 @@ class Release {
     if (options.dryRun) {
       return;
     }
-    final completed = [
-      for (final commit in results.whereType<CommitPushResult>())
+    List<String> completed = [
+      for (CommitPushResult commit in results.whereType<CommitPushResult>())
         if (commit.committed) commit.pushed ? 'Commit pushed' : 'Commit created locally',
-      for (final release in results.whereType<GithubReleaseCreated>()) release.tagName.isEmpty ? 'GitHub release created' : 'GitHub release ${release.tagName} created',
-      for (final tag in results.whereType<TagCreated>()) 'Tag ${tag.name} ${tag.pushed ? 'pushed' : 'created locally'}',
+      for (GithubReleaseCreated release in results.whereType<GithubReleaseCreated>()) release.tagName.isEmpty ? 'GitHub release created' : 'GitHub release ${release.tagName} created',
+      for (TagCreated tag in results.whereType<TagCreated>()) 'Tag ${tag.name} ${tag.pushed ? 'pushed' : 'created locally'}',
       if (results.whereType<PubPublished>().isNotEmpty) 'Package published',
     ];
     if (completed.isNotEmpty) {

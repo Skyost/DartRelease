@@ -48,21 +48,21 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     if (!commitResult) {
       return ReleaseProcessResultError(error: 'Commit failed.');
     }
-    const committed = CommitPushResult(committed: true, pushed: false);
+    const CommitPushResult committed = CommitPushResult(committed: true, pushed: false);
     try {
       cmd.success('Done.');
-      final hash = await git.findCurrentCommitHash();
+      String? hash = await git.findCurrentCommitHash();
       if (hash == null) {
         return ReleaseProcessResultError(error: 'Cannot determine the release commit.', partialResult: committed);
       }
       if (!cmd.askQuestion('Do you want to push the changes ?')) {
         return ReleaseProcessResultSuccess(value: CommitPushResult(committed: true, pushed: false, commitHash: hash));
       }
-      final branch = gitConfig.branch ?? await git.findCurrentBranch();
+      String? branch = gitConfig.branch ?? await git.findCurrentBranch();
       if (branch == null) {
         return ReleaseProcessResultError(error: 'Cannot determine the branch to push.', partialResult: committed);
       }
-      final refspec = '$hash:refs/heads/$branch';
+      String refspec = '$hash:refs/heads/$branch';
       cmd.info('Pushing...');
       if (!await git.push(remote: gitConfig.remoteName, refspec: refspec)) {
         return ReleaseProcessResultError(

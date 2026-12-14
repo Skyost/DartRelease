@@ -4,8 +4,6 @@ import 'package:release/src/processes/process.dart';
 import 'package:release/src/processes/read_pubspec.dart';
 import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
-import 'package:release/src/utils/git.dart';
-import 'package:release/src/utils/version.dart';
 
 /// A process that asks the user for a new version.
 class NewVersionProcess with ReleaseProcess, PubspecDependantReleaseProcess {
@@ -92,32 +90,4 @@ class NewVersion with ReleaseProcessResultValue {
   const NewVersion({
     required this.version,
   });
-}
-
-/// Checks the chosen tag before writing any release files.
-class CheckTagProcess with ReleaseProcess, PubspecDependantReleaseProcess {
-  const CheckTagProcess();
-
-  @override
-  String get id => 'check-tag';
-
-  @override
-  Future<ReleaseProcessResult> runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) async {
-    final version = findValue<NewVersion>(previousValues);
-    if (version == null) {
-      return const ReleaseProcessResultCancelled();
-    }
-    final config = readGitConfig(pubspecContent);
-    final tag = version.version.buildTagName(prefix: config.tagPrefix);
-    final conflict = await Git(cmd: cmd).tagConflict(tag, config.remoteName);
-    if (conflict != null) {
-      return ReleaseProcessResultError(error: conflict);
-    }
-    return const ReleaseProcessResultSuccess(value: TagChecked());
-  }
-}
-
-/// The release tag is available.
-class TagChecked with ReleaseProcessResultValue {
-  const TagChecked();
 }

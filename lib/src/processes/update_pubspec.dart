@@ -41,7 +41,7 @@ class UpdatePubspecProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     };
     try {
       pubspecFile.writeAsStringSync(newContent);
-      final result = await cmd.run(executable: 'dart', arguments: ['pub', 'get']);
+      ProcessResult result = await cmd.run(executable: 'dart', arguments: ['pub', 'get']);
       if (result.exitCode != 0) {
         throw ProcessException('dart', ['pub', 'get'], result.stderr.toString().trim(), result.exitCode);
       }

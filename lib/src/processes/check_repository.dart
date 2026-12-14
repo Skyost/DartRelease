@@ -143,6 +143,7 @@ class RepositoryChecked with ReleaseProcessResultValue {
 
 /// Checks the prepared package after the local edits and before the Git commit.
 class CheckPackageProcess with ReleaseProcess, PubspecDependantReleaseProcess {
+  /// Creates a new [CheckPackageProcess] instance.
   const CheckPackageProcess();
 
   @override
@@ -150,7 +151,7 @@ class CheckPackageProcess with ReleaseProcess, PubspecDependantReleaseProcess {
 
   @override
   Future<ReleaseProcessResult> runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) async {
-    final config = _CheckRepositoryProcessConfig.fromYaml(readConfig(pubspecContent));
+    _CheckRepositoryProcessConfig config = _CheckRepositoryProcessConfig.fromYaml(readConfig(pubspecContent));
     if (!config.pubPublishDryRun || pubspecContent.publishTo == 'none') {
       return const ReleaseProcessResultCancelled();
     }
@@ -160,11 +161,11 @@ class CheckPackageProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return const ReleaseProcessResultCancelled();
     }
     cmd.info('Checking the prepared package...');
-    final result = await cmd.run(
+    ProcessResult result = await cmd.run(
       executable: 'dart',
       arguments: ['pub', 'publish', '--dry-run', '--ignore-warnings'],
     );
-    final output = _readOutput(result);
+    String output = _readOutput(result);
     if (result.exitCode != 0) {
       return ReleaseProcessResultError(error: '`dart pub publish --dry-run` failed (${result.exitCode}).\n$output');
     }

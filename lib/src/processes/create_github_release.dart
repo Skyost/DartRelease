@@ -53,7 +53,7 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
         ),
       );
     }
-    final commitHash = commitPushResult.commitHash;
+    String? commitHash = commitPushResult.commitHash;
     if (commitHash == null || commitHash.isEmpty) {
       return ReleaseProcessResultError(error: 'Cannot determine which release commit was pushed.');
     }
