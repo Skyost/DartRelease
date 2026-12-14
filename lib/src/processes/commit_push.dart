@@ -58,23 +58,24 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     if (!commitResult) {
       return ReleaseProcessResultError(error: 'Commit failed.');
     }
-    cmd.success('Done.');
-    bool push = cmd.askQuestion('Do you want to push the changes ?');
-    bool pushResult = false;
-    if (push) {
+    const committed = CommitPushResult(committed: true, pushed: false);
+    try {
+      cmd.success('Done.');
+      if (!cmd.askQuestion('Do you want to push the changes ?')) {
+        return const ReleaseProcessResultSuccess(value: committed);
+      }
       cmd.info('Pushing...');
-      pushResult = await git.push(remote: gitConfig.remoteName, refspec: gitConfig.pushRefspec);
-      if (!pushResult) {
-        return ReleaseProcessResultError(error: 'Push failed.');
+      if (!await git.push(remote: gitConfig.remoteName, refspec: gitConfig.pushRefspec)) {
+        return ReleaseProcessResultError(
+          error: 'Push failed. The release commit is still available locally. Retry with `git push ${gitConfig.remoteName} ${gitConfig.pushRefspec}`.',
+          partialResult: committed,
+        );
       }
       cmd.success('Done.');
+      return const ReleaseProcessResultSuccess(value: CommitPushResult(committed: true, pushed: true));
+    } catch (error, stackTrace) {
+      return ReleaseProcessResultError(error: error, stackTrace: stackTrace, partialResult: committed);
     }
-    return ReleaseProcessResultSuccess(
-      value: CommitPushResult(
-        committed: commitResult,
-        pushed: pushResult,
-      ),
-    );
   }
 
   /// Reads the process configuration from the pubspec.yaml file.

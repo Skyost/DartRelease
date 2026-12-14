@@ -77,28 +77,52 @@ class Git {
     for (String file in files) {
       ProcessResult result = await cmd.run(
         executable: 'git',
-        arguments: ['check-ignore', file],
+        arguments: ['check-ignore', '--', file],
       );
       if (result.exitCode == 0) {
         filesToCommit.remove(file);
+      } else if (result.exitCode != 1) {
+        return false;
       }
     }
-
-    ProcessResult result = await cmd.run(
-      executable: 'git',
-      arguments: ['add', ...filesToCommit],
-    );
-    if (result.exitCode != 0) {
+    if (filesToCommit.isEmpty) {
       return false;
     }
-    result = await cmd.run(
+    // Keep an existing index intact even if the working tree check was disabled.
+    final paths = ['--', ...filesToCommit];
+    final staged = await cmd.run(
       executable: 'git',
-      arguments: [
-        'commit',
-        if (message != null) ...['-m', message],
-      ],
+      arguments: ['diff', '--cached', '--quiet', 'HEAD', ...paths],
     );
-    return result.exitCode == 0;
+    if (staged.exitCode != 0) {
+      cmd.error('Cannot commit release files with pre-existing staged changes.');
+      return false;
+    }
+    bool committed = false;
+    try {
+      final added = await cmd.run(executable: 'git', arguments: ['add', ...paths]);
+      if (added.exitCode != 0) {
+        return false;
+      }
+      final result = await cmd.run(
+        executable: 'git',
+        arguments: [
+          'commit',
+          '--only',
+          if (message != null) ...['-m', message],
+          ...paths,
+        ],
+      );
+      committed = result.exitCode == 0;
+      return committed;
+    } finally {
+      if (!committed) {
+        final reset = await cmd.run(executable: 'git', arguments: ['reset', '--quiet', 'HEAD', ...paths]);
+        if (reset.exitCode != 0) {
+          cmd.error('Cannot restore the Git index for ${filesToCommit.join(', ')}.');
+        }
+      }
+    }
   }
 
   /// Pushes the given [refspec] (defaults to the current branch) to the [remote].

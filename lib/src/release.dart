@@ -50,8 +50,11 @@ class Release {
           if (stop) {
             return success;
           }
-        case ReleaseProcessResultError(:bool stop):
+        case ReleaseProcessResultError(:bool stop, :final partialResult):
           success = false;
+          if (partialResult != null) {
+            results.add(partialResult);
+          }
           if (stop) {
             _rollback(cmd, results);
             return success;

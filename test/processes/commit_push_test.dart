@@ -33,8 +33,9 @@ void main() {
     expect(value.committed, isTrue);
     expect(value.pushed, isTrue);
     expect(cmd.commands.where((command) => command[1] != 'check-ignore'), [
-      ['git', 'add', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
-      ['git', 'commit', '-m', 'chore(version): Updated version and changelog.'],
+      ['git', 'diff', '--cached', '--quiet', 'HEAD', '--', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
+      ['git', 'add', '--', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
+      ['git', 'commit', '--only', '-m', 'chore(version): Updated version and changelog.', '--', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
       ['git', 'push', 'origin', 'HEAD'],
     ]);
   });
@@ -49,7 +50,7 @@ void main() {
     expect(
       cmd.commands,
       containsAll([
-        ['git', 'commit', '-m', 'chore: Release.'],
+        ['git', 'commit', '--only', '-m', 'chore: Release.', '--', 'CHANGELOG.md'],
         ['git', 'push', 'upstream', 'master'],
       ]),
     );
@@ -79,11 +80,12 @@ void main() {
   });
 
   test('reports a failed commit', () async {
-    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: (executable, arguments) => ProcessResult(0, arguments.first == 'commit' ? 1 : 0, '', ''));
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: (executable, arguments) => arguments.first == 'commit' ? ProcessResult(0, 1, '', '') : onRun(executable, arguments));
     final ReleaseProcessResult result = await const CommitAndPushProcess().run(cmd, [
       pubspecContent(),
       const MarkdownEntryContent(content: ''),
     ]);
     expect(result, isA<ReleaseProcessResultError>());
+    expect(cmd.commands.last, ['git', 'reset', '--quiet', 'HEAD', '--', 'CHANGELOG.md']);
   });
 }

@@ -119,6 +119,9 @@ class ReleaseProcessResultCancelled extends ReleaseProcessResult {
 
 /// The result of a failed [ReleaseProcess].
 class ReleaseProcessResultError extends ReleaseProcessResult {
+  /// Work that succeeded before a later part of the same process failed.
+  final ReleaseProcessResultValue? partialResult;
+
   /// The error.
   final dynamic error;
 
@@ -132,6 +135,7 @@ class ReleaseProcessResultError extends ReleaseProcessResult {
   /// Creates a new [ReleaseProcessResultError] instance.
   ReleaseProcessResultError({
     required this.error,
+    this.partialResult,
     StackTrace? stackTrace,
     this.stop = true,
   }) : stackTrace = stackTrace ?? StackTrace.current;
