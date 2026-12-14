@@ -150,4 +150,14 @@ void main() {
     expect(await git(['rev-parse', 'origin/main']), head);
     expect(await git(['status', '--porcelain']), isEmpty);
   });
+
+  test('switching prefixes ignores closer tags that only end with the current version', () async {
+    pubspec.writeAsStringSync('${original}release:\n  git:\n    tagPrefix: v\n');
+    await git(['commit', '-am', 'chore: Prefix tags.']);
+    await git(['tag', '11.2.3']);
+    final result = await release(['--dry-run']);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    expect(result.stdout, contains('1.2.4'));
+    expect(result.stdout, isNot(contains('v0.0.0')));
+  });
 }

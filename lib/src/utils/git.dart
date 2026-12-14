@@ -13,48 +13,78 @@ class Git {
   });
 
   /// Finds the closest reachable version tag, ignoring unrelated labels.
+  ///
+  /// If [currentVersion] is given, the tags ending with it (whatever their prefix) are
+  /// considered instead.
   Future<String?> findLastTag({String prefix = '', String? currentVersion}) async {
+    List<String> patterns = currentVersion == null ? ['$prefix[0-9]*.[0-9]*.[0-9]*'] : await _listVersionTags(currentVersion);
+    if (patterns.isEmpty) {
+      return null;
+    }
     ProcessResult result = await cmd.run(
       executable: 'git',
       arguments: [
         'describe',
         '--tags',
         '--abbrev=0',
-        if (currentVersion != null) '--match=*$currentVersion' else '--match=$prefix[0-9]*.[0-9]*.[0-9]*',
+        for (String pattern in patterns) '--match=$pattern',
       ],
     );
     if (result.exitCode != 0) {
       return null;
     }
     String tag = result.stdout.toString().trim();
-    if (currentVersion != null && !RegExp('(^|[^0-9])${RegExp.escape(currentVersion)}\$').hasMatch(tag)) {
-      return null;
-    }
     return tag.isEmpty ? null : tag;
   }
 
-  /// Checks the exact tag ref locally and, when configured, on the push remote.
+  /// Lists the reachable tags ending with [version] (eg. `v1.2.0` for `1.2.0`, but not `11.2.0`),
+  /// escaped so that they can be used as `git describe` patterns.
+  Future<List<String>> _listVersionTags(String version) async {
+    ProcessResult result = await cmd.run(
+      executable: 'git',
+      arguments: [
+        'tag',
+        '--merged',
+        'HEAD',
+        '--list',
+        '*$version',
+      ],
+    );
+    if (result.exitCode != 0) {
+      return [];
+    }
+    RegExp versionRegExp = RegExp('(^|[^0-9])${RegExp.escape(version)}\$');
+    return [
+      for (String tag in result.stdout.toString().split(RegExp(r'\r?\n')))
+        if (versionRegExp.hasMatch(tag.trim())) tag.trim().replaceAllMapped(RegExp(r'[*?[\\]'), (Match match) => '\\${match[0]}'),
+    ];
+  }
+
+  /// Checks whether the tag [name] can be created : it must be a valid tag name, and must exist
+  /// neither locally, nor on the [remote] (if it is configured).
+  ///
+  /// Returns the reason why it cannot be created, or `null` if it can.
   Future<String?> tagConflict(String name, String remote) async {
-    final ref = 'refs/tags/$name';
-    final format = await cmd.run(executable: 'git', arguments: ['check-ref-format', ref]);
+    String ref = 'refs/tags/$name';
+    ProcessResult format = await cmd.run(executable: 'git', arguments: ['check-ref-format', ref]);
     if (format.exitCode != 0 || name.startsWith('-')) {
       return 'Invalid Git tag "$name".';
     }
-    final local = await cmd.run(executable: 'git', arguments: ['show-ref', '--verify', '--quiet', ref]);
+    ProcessResult local = await cmd.run(executable: 'git', arguments: ['show-ref', '--verify', '--quiet', ref]);
     if (local.exitCode == 0) {
       return 'Tag "$name" already exists locally.';
     }
     if (local.exitCode != 1) {
       return 'Cannot check local tag "$name".';
     }
-    final remotes = await cmd.run(executable: 'git', arguments: ['remote']);
+    ProcessResult remotes = await cmd.run(executable: 'git', arguments: ['remote']);
     if (remotes.exitCode != 0) {
       return 'Cannot list Git remotes.';
     }
     if (!remotes.stdout.toString().split(RegExp(r'\r?\n')).contains(remote)) {
       return null;
     }
-    final result = await cmd.run(executable: 'git', arguments: ['ls-remote', '--exit-code', '--refs', '--tags', remote, ref]);
+    ProcessResult result = await cmd.run(executable: 'git', arguments: ['ls-remote', '--exit-code', '--refs', '--tags', remote, ref]);
     return switch (result.exitCode) {
       0 => 'Tag "$name" already exists on "$remote".',
       2 => null,
@@ -120,8 +150,8 @@ class Git {
       return false;
     }
     // Keep an existing index intact even if the working tree check was disabled.
-    final paths = ['--', ...filesToCommit];
-    final staged = await cmd.run(
+    List<String> paths = ['--', ...filesToCommit];
+    ProcessResult staged = await cmd.run(
       executable: 'git',
       arguments: ['diff', '--cached', '--quiet', 'HEAD', ...paths],
     );
@@ -131,11 +161,11 @@ class Git {
     }
     bool committed = false;
     try {
-      final added = await cmd.run(executable: 'git', arguments: ['add', ...paths]);
+      ProcessResult added = await cmd.run(executable: 'git', arguments: ['add', ...paths]);
       if (added.exitCode != 0) {
         return false;
       }
-      final result = await cmd.run(
+      ProcessResult result = await cmd.run(
         executable: 'git',
         arguments: [
           'commit',
@@ -148,7 +178,7 @@ class Git {
       return committed;
     } finally {
       if (!committed) {
-        final reset = await cmd.run(executable: 'git', arguments: ['reset', '--quiet', 'HEAD', ...paths]);
+        ProcessResult reset = await cmd.run(executable: 'git', arguments: ['reset', '--quiet', 'HEAD', ...paths]);
         if (reset.exitCode != 0) {
           cmd.error('Cannot restore the Git index for ${filesToCommit.join(', ')}.');
         }
