@@ -78,7 +78,21 @@ dart run release --version 1.0.0 --ignore-types ''
 
 # Only update the changelog and the pubspec.yaml file.
 dart run release -p read-pubspec,find-changes,new-version,ask-ignored-scopes-types-hashes,write-changelog,update-pubspec
+
+# Update the changelog and the pubspec.yaml file, then commit, push and tag the release (without any Github release).
+dart run release -p read-pubspec,find-changes,new-version,check-tag,ask-ignored-scopes-types-hashes,write-changelog,update-pubspec,commit-and-push,create-tag
 ```
+
+The prerequisites of each process are :
+
+| Process                                                  | Requires                                                                                    |
+|----------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| Every process using the _pubspec.yaml_ file              | `read-pubspec`                                                                              |
+| `new-version`                                            | `find-changes`                                                                              |
+| `check-tag`, `update-pubspec`, `update-snapcraft`        | `new-version`                                                                               |
+| `write-changelog`, `update-flatpak`                      | `new-version`, `ask-ignored-scopes-types-hashes`                                            |
+| `commit-and-push`                                        | At least one of `write-changelog`, `update-pubspec`, `update-flatpak` or `update-snapcraft` |
+| `create-github-release`, `create-tag`                    | `new-version`, `commit-and-push`                                                            |
 
 When answering a question, an empty answer selects the default value (in uppercase, eg. `(Y/n)`).
 If the standard input is closed, every question is answered with "no", unless `--yes` is given.
