@@ -49,13 +49,7 @@ class Cmd {
     if (verbose) {
       info('> "$executable ${arguments.join(' ')}"...');
     }
-    ProcessResult result = await Process.run(
-      executable,
-      arguments,
-      runInShell: Platform.isWindows,
-      stderrEncoding: utf8,
-      stdoutEncoding: utf8,
-    );
+    ProcessResult result = await runSilent(executable: executable, arguments: arguments);
     if (verbose) {
       stdout.writeln(result.stdout);
       if (result.exitCode != 0) {
@@ -65,6 +59,18 @@ class Cmd {
     }
     return result;
   }
+
+  /// Runs a command without logging its arguments or output, even in verbose mode.
+  Future<ProcessResult> runSilent({
+    required String executable,
+    List<String> arguments = const [],
+  }) => Process.run(
+    executable,
+    arguments,
+    runInShell: Platform.isWindows,
+    stderrEncoding: utf8,
+    stdoutEncoding: utf8,
+  );
 
   /// Reads a line from [stdin].
   String? readLine() => stdin.readLineSync(encoding: utf8)?.trim();

@@ -8,6 +8,7 @@ import 'package:release/release.dart';
 import 'package:test/test.dart';
 
 import '../support/scripted_cmd.dart';
+import '../support/recording_stdout.dart';
 
 void main() {
   test('skips the Github release when no repository is configured', () async {
@@ -106,16 +107,24 @@ void main() {
   test(
     'falls back to the Github CLI token',
     () async {
-      final _GithubReleaseRun run = await _runGithubRelease(
-        env: null,
-        previousValues: [
-          _pubspecContent(),
-          NewVersion(version: Version.parse('1.2.3')),
-        ],
+      final output = RecordingStdout();
+      final _GithubReleaseRun run = await IOOverrides.runZoned(
+        () => _runGithubRelease(
+          env: null,
+          verbose: true,
+          previousValues: [
+            _pubspecContent(),
+            NewVersion(version: Version.parse('1.2.3')),
+          ],
+        ),
+        stdout: () => output,
+        stderr: () => output,
       );
 
       expect(run.result, isA<ReleaseProcessResultSuccess>());
       expect(run.cmd.commands.first, ['gh', 'auth', 'token']);
+      expect(output.output.toString(), isNot(contains('test-token')));
+      expect(run.cmd.messages.join('\n'), isNot(contains('test-token')));
     },
     skip: Platform.environment.containsKey('GITHUB_PAT') || Platform.environment.containsKey('GITHUB_TOKEN') ? 'A Github token is defined in the environment.' : false,
   );
@@ -147,6 +156,7 @@ const String _commitHash = '0123456789abcdef0123456789abcdef01234567';
 /// Runs the [CreateGithubReleaseProcess] against a mocked Github API.
 Future<_GithubReleaseRun> _runGithubRelease({
   int status = 201,
+  bool verbose = false,
   Map<String, dynamic> responseBody = const {'html_url': 'https://github.com/Skyost/DartRelease/releases/tag/1.2.3'},
   String? env = 'GITHUB_PAT=test-token\n',
   required List<ReleaseProcessResultValue> previousValues,
@@ -158,6 +168,7 @@ Future<_GithubReleaseRun> _runGithubRelease({
     envFile.writeAsStringSync(env);
   }
   final ScriptedCmd cmd = ScriptedCmd(
+    verbose: verbose,
     answers: ['y'],
     onRun: (executable, arguments) => ProcessResult(
       0,

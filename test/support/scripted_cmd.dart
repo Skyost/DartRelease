@@ -48,7 +48,7 @@ class ScriptedCmd extends Cmd {
   String? readLine() => answers.isEmpty ? null : answers.removeAt(0);
 
   @override
-  Future<ProcessResult> run({required String executable, List<String> arguments = const []}) async {
+  Future<ProcessResult> runSilent({required String executable, List<String> arguments = const []}) async {
     commands.add([executable, ...arguments]);
     return onRun?.call(executable, arguments) ?? ProcessResult(0, 0, '', '');
   }

@@ -78,7 +78,7 @@ void main() {
         }
       }
 
-      expect(cmd.commands.where((command) => command.first != 'gh'), isEmpty);
+      expect(cmd.commands, isEmpty);
       expect(values.whereType<CommitPushResult>().single.pushed, isTrue);
       expect(values.whereType<GithubReleaseCreated>().single.tagName, '1.1.0');
       expect(values.whereType<PubPublished>(), hasLength(1));
