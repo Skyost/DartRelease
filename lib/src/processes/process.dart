@@ -10,6 +10,7 @@ mixin ReleaseProcess {
   /// The default processes to run.
   static const List<ReleaseProcess> allProcesses = [
     ReadPubspecProcess(),
+    CheckRepositoryProcess(),
     FindChangesProcess(),
     NewVersionProcess(),
     AskIgnoredScopesTypesHashesProcess(),

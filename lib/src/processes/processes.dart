@@ -1,4 +1,5 @@
 export 'ask_ignored_scopes_types_hashes.dart';
+export 'check_repository.dart';
 export 'commit_push.dart';
 export 'create_github_release.dart';
 export 'create_tag.dart';

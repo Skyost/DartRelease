@@ -122,6 +122,42 @@ class Git {
     return result.exitCode == 0;
   }
 
+  /// Returns the files having uncommitted changes (untracked files excluded).
+  /// Returns `null` if the status cannot be read.
+  Future<List<String>?> listUncommittedChanges() async {
+    ProcessResult result = await cmd.run(
+      executable: 'git',
+      arguments: ['status', '--porcelain', '--untracked-files=no'],
+    );
+    if (result.exitCode != 0) {
+      return null;
+    }
+    return [
+      for (String line in result.stdout.toString().split('\n'))
+        if (line.trim().isNotEmpty) line.trim(),
+    ];
+  }
+
+  /// Returns the name of the current branch, or `null` if it cannot be determined (eg. detached HEAD).
+  Future<String?> findCurrentBranch() async {
+    ProcessResult result = await cmd.run(
+      executable: 'git',
+      arguments: ['rev-parse', '--abbrev-ref', 'HEAD'],
+    );
+    String branch = result.stdout.toString().trim();
+    return result.exitCode != 0 || branch.isEmpty || branch == 'HEAD' ? null : branch;
+  }
+
+  /// Counts the commits that are in [ref], but not in the current branch.
+  /// Returns `null` if [ref] does not exist.
+  Future<int?> countMissingCommits(String ref) async {
+    ProcessResult result = await cmd.run(
+      executable: 'git',
+      arguments: ['rev-list', '--count', 'HEAD..$ref'],
+    );
+    return result.exitCode == 0 ? int.tryParse(result.stdout.toString().trim()) : null;
+  }
+
   /// Fetches using the given [arguments].
   Future<bool> fetch(List<String> arguments) async {
     ProcessResult result = await cmd.run(
