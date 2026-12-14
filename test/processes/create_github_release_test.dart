@@ -90,6 +90,36 @@ void main() {
     expect(run.request['prerelease'], isTrue);
   });
 
+  test('reads the Github token from the .env file first', () async {
+    final _GithubReleaseRun run = await _runGithubRelease(
+      env: 'GITHUB_TOKEN=test-token\n',
+      previousValues: [
+        _pubspecContent(),
+        NewVersion(version: Version.parse('1.2.3')),
+      ],
+    );
+
+    expect(run.result, isA<ReleaseProcessResultSuccess>());
+    expect(run.cmd.commands, isNot(contains(equals(['gh', 'auth', 'token']))));
+  });
+
+  test(
+    'falls back to the Github CLI token',
+    () async {
+      final _GithubReleaseRun run = await _runGithubRelease(
+        env: null,
+        previousValues: [
+          _pubspecContent(),
+          NewVersion(version: Version.parse('1.2.3')),
+        ],
+      );
+
+      expect(run.result, isA<ReleaseProcessResultSuccess>());
+      expect(run.cmd.commands.first, ['gh', 'auth', 'token']);
+    },
+    skip: Platform.environment.containsKey('GITHUB_PAT') || Platform.environment.containsKey('GITHUB_TOKEN') ? 'A Github token is defined in the environment.' : false,
+  );
+
   test('reports the Github error message without stopping the release', () async {
     final _GithubReleaseRun run = await _runGithubRelease(
       status: 422,
@@ -118,14 +148,27 @@ const String _commitHash = '0123456789abcdef0123456789abcdef01234567';
 Future<_GithubReleaseRun> _runGithubRelease({
   int status = 201,
   Map<String, dynamic> responseBody = const {'html_url': 'https://github.com/Skyost/DartRelease/releases/tag/1.2.3'},
+  String? env = 'GITHUB_PAT=test-token\n',
   required List<ReleaseProcessResultValue> previousValues,
 }) async {
   final Directory directory = Directory.systemTemp.createTempSync('release_github_test_');
   addTearDown(() => directory.deleteSync(recursive: true));
-  final File envFile = File('${directory.path}/.env')..writeAsStringSync('GITHUB_PAT=test-token\n');
+  final File envFile = File('${directory.path}/.env');
+  if (env != null) {
+    envFile.writeAsStringSync(env);
+  }
   final ScriptedCmd cmd = ScriptedCmd(
     answers: ['y'],
-    onRun: (executable, arguments) => ProcessResult(0, 0, arguments.first == 'rev-parse' ? '$_commitHash\n' : '', ''),
+    onRun: (executable, arguments) => ProcessResult(
+      0,
+      0,
+      switch (arguments.first) {
+        'rev-parse' => '$_commitHash\n',
+        'auth' => 'test-token\n',
+        _ => '',
+      },
+      '',
+    ),
   );
   Map<String, dynamic> request = {};
   final ReleaseProcessResult result = await IOOverrides.runZoned(

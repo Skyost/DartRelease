@@ -43,13 +43,15 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
       return const ReleaseProcessResultCancelled();
     }
 
-    DotEnv env = DotEnv()..load();
-    String token = env.getOrElse('GITHUB_PAT', () => '');
-    if (token.isEmpty) {
-      return ReleaseProcessResultError(error: 'Cannot find GITHUB_PAT in .env.', stop: false);
+    Git git = Git(cmd: cmd);
+    String? token = await _readGithubToken(cmd);
+    if (token == null) {
+      return ReleaseProcessResultError(
+        error: 'Cannot find any Github token. Please put a GITHUB_PAT in your .env file, set the GITHUB_PAT (or GITHUB_TOKEN) environment variable, or log in using the Github CLI.',
+        stop: false,
+      );
     }
 
-    Git git = Git(cmd: cmd);
     String? commitHash = await git.findCurrentCommitHash();
     String tagName = newVersion.version.buildTagName(prefix: readGitConfig(pubspecContent).tagPrefix);
     cmd.info('Creating a release on Github...');
@@ -94,6 +96,30 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
         fetchResult: fetchResult,
       ),
     );
+  }
+
+  /// Reads the Github token, from the following sources (by order of priority) :
+  /// - The `GITHUB_PAT` or `GITHUB_TOKEN` variables of the `.env` file.
+  /// - The `GITHUB_PAT` or `GITHUB_TOKEN` environment variables.
+  /// - The Github CLI (`gh auth token`).
+  Future<String?> _readGithubToken(Cmd cmd) async {
+    DotEnv env = DotEnv(includePlatformEnvironment: true, quiet: true)..load();
+    for (String variable in ['GITHUB_PAT', 'GITHUB_TOKEN']) {
+      String? token = env[variable]?.trim();
+      if (token != null && token.isNotEmpty) {
+        return token;
+      }
+    }
+    try {
+      ProcessResult result = await cmd.run(
+        executable: 'gh',
+        arguments: ['auth', 'token'],
+      );
+      String token = result.stdout.toString().trim();
+      return result.exitCode == 0 && token.isNotEmpty ? token : null;
+    } on ProcessException {
+      return null;
+    }
   }
 
   /// Reads the error message returned by the Github API, if any.
