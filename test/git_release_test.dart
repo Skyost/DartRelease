@@ -130,6 +130,15 @@ void main() {
     expect(await git(['status', '--porcelain', '--ignored']), isEmpty);
   });
 
+  test('a verbose preview reports available tags without printing errors or changing files', () async {
+    final result = await release(['--dry-run', '--verbose']);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    expect(result.stderr, isEmpty);
+    expect(result.stdout, contains('Would create the "1.2.4" tag.'));
+    expect(await git(['tag']), '1.2.3');
+    expect(await git(['status', '--porcelain', '--ignored']), isEmpty);
+  });
+
   test('switching prefixes uses the current release and pushes the next tag on the correct commit', () async {
     pubspec.writeAsStringSync('${original}release:\n  git:\n    tagPrefix: v\n');
     await git(['commit', '-am', 'chore: Prefix tags.']);

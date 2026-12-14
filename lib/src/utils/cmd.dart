@@ -51,10 +51,16 @@ class Cmd {
     }
     ProcessResult result = await runSilent(executable: executable, arguments: arguments);
     if (verbose) {
-      stdout.writeln(result.stdout);
+      if (result.stdout.toString().isNotEmpty) {
+        stdout.writeln(result.stdout);
+      }
       if (result.exitCode != 0) {
-        error('Non zero exit code returned (${result.exitCode}).');
-        stderr.writeln(result.stderr);
+        // A nonzero status can be an expected answer, e.g. a missing Git tag.
+        // The calling process decides whether the command failed.
+        info('Exit code: ${result.exitCode}.');
+        if (result.stderr.toString().isNotEmpty) {
+          stderr.writeln(result.stderr);
+        }
       }
     }
     return result;
