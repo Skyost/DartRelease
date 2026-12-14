@@ -65,6 +65,9 @@ class PubspecUpdated with ReleaseProcessResultValue, ReleaseProcessModifiedFiles
   final String newContent;
 
   @override
+  List<String> get modifiedFiles => const ['pubspec.yaml', 'pubspec.lock'];
+
+  @override
   final Map<String, String?> originalContents;
 
   /// Creates a new [PubspecUpdated] instance.

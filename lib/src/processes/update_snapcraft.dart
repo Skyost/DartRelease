@@ -80,6 +80,9 @@ class SnapcraftUpdated with ReleaseProcessResultValue, ReleaseProcessModifiedFil
   final String newContent;
 
   @override
+  List<String> get modifiedFiles => [snapcraftPath];
+
+  @override
   final Map<String, String?> originalContents;
 
   /// Creates a new [SnapcraftUpdated] instance.

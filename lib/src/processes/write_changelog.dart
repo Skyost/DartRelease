@@ -224,6 +224,9 @@ class MarkdownEntryContent with ReleaseProcessResultValue, ReleaseProcessModifie
   final String content;
 
   @override
+  List<String> get modifiedFiles => const ['CHANGELOG.md'];
+
+  @override
   final Map<String, String?> originalContents;
 
   /// Creates a new [MarkdownEntryContent] instance.

@@ -12,11 +12,10 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
 
   @override
   Future<ReleaseProcessResult> runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) async {
-    bool hasPubspecChanged = findValue<PubspecUpdated>(previousValues) != null;
-    FlatpakUpdated? flatpakUpdated = findValue<FlatpakUpdated>(previousValues);
-    SnapcraftUpdated? snapcraftUpdated = findValue<SnapcraftUpdated>(previousValues);
-    bool hasChangelogChanged = findValue<MarkdownEntryContent>(previousValues) != null;
-    if (!hasPubspecChanged && flatpakUpdated == null && snapcraftUpdated == null && !hasChangelogChanged) {
+    List<String> files = {
+      for (ReleaseProcessModifiedFiles value in previousValues.whereType<ReleaseProcessModifiedFiles>()) ...value.modifiedFiles,
+    }.toList();
+    if (files.isEmpty) {
       return const ReleaseProcessResultCancelled();
     }
 
@@ -27,15 +26,6 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
 
     _CommitAndPushProcessConfig config = _readConfig(pubspecContent);
     GitConfig gitConfig = readGitConfig(pubspecContent);
-    List<String> files = [
-      if (hasPubspecChanged) ...[
-        'pubspec.yaml',
-        'pubspec.lock',
-      ],
-      if (flatpakUpdated != null) flatpakUpdated.flatpakPath,
-      if (snapcraftUpdated != null) snapcraftUpdated.snapcraftPath,
-      if (hasChangelogChanged) 'CHANGELOG.md',
-    ];
     if (readOptions(previousValues).dryRun) {
       cmd.dryRun('Would commit ${files.join(', ')} with the message "${config.newVersionCommitMessage}".');
       bool push = cmd.askQuestion('Do you want to push the changes ?');

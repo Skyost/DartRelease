@@ -230,6 +230,9 @@ class FlatpakUpdated with ReleaseProcessResultValue, ReleaseProcessModifiedFiles
   final String newContent;
 
   @override
+  List<String> get modifiedFiles => [flatpakPath];
+
+  @override
   final Map<String, String?> originalContents;
 
   /// Creates a new [FlatpakUpdated] instance.

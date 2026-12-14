@@ -48,6 +48,17 @@ void main() {
     ]);
   });
 
+  test('commits the files modified by custom processes', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'n'], onRun: onRun);
+    await const CommitAndPushProcess().run(cmd, [
+      pubspecContent(),
+      const MarkdownEntryContent(content: ''),
+      const _CustomFileModified(),
+    ]);
+
+    expect(cmd.commands, contains(equals(['git', 'add', '--', 'CHANGELOG.md', 'lib/src/version.dart'])));
+  });
+
   test('uses the configured remote, branch and commit message', () async {
     final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: onRun);
     await const CommitAndPushProcess().run(cmd, [
@@ -96,4 +107,15 @@ void main() {
     expect(result, isA<ReleaseProcessResultError>());
     expect(cmd.commands.last, ['git', 'reset', '--quiet', 'HEAD', '--', 'CHANGELOG.md']);
   });
+}
+
+/// A file modified by a custom process.
+class _CustomFileModified with ReleaseProcessResultValue, ReleaseProcessModifiedFiles {
+  const _CustomFileModified();
+
+  @override
+  List<String> get modifiedFiles => const ['lib/src/version.dart'];
+
+  @override
+  Map<String, String?> get originalContents => const {};
 }

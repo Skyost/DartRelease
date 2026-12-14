@@ -82,11 +82,16 @@ mixin ReleaseProcess {
 /// A value used by a [ReleaseProcess].
 mixin ReleaseProcessResultValue {}
 
-/// A [ReleaseProcessResultValue] of a process that has modified some files,
-/// allowing to restore them if the release fails.
+/// A [ReleaseProcessResultValue] of a process that has modified some files.
+/// These files are committed by the [CommitAndPushProcess], and restored if the release
+/// fails before.
 mixin ReleaseProcessModifiedFiles on ReleaseProcessResultValue {
+  /// The paths of the modified files, that should be committed.
+  List<String> get modifiedFiles;
+
   /// The original contents of the modified files, by path.
   /// A `null` content means that the file did not exist.
+  /// Should be empty in dry run mode, as nothing has been modified.
   Map<String, String?> get originalContents;
 }
 
