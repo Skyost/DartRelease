@@ -136,6 +136,48 @@ abcdef2 test: add coverage
       expect(content, contains('Add release command.'));
       expect(content, isNot(contains('**Initial release**.')));
     });
+
+    group('with an existing changelog', () {
+      Future<ReleaseProcessResult> write() async => const WriteChangelogProcess().run(const Cmd(verbose: false), [
+        _pubspecContent(),
+        ChangeLogEntry.parseGitLog('abcdef0 feat: Add release command.'),
+        const IgnoredScopesTypesHashes(scopes: [], types: [], hashes: []),
+        NewVersion(version: Version.parse('1.1.0')),
+      ]);
+
+      for (final String separator in ['\n', '\n\n', '\n\n\n']) {
+        test('keeps the previous entries when the header is followed by ${separator.length} line break(s)', () async {
+          File('CHANGELOG.md').writeAsStringSync('# 📰 Changelog$separator## v1.0.0\nOld entry.\n');
+          expect(await write(), isA<ReleaseProcessResultSuccess>());
+          final content = File('CHANGELOG.md').readAsStringSync();
+          expect(content, startsWith('# 📰 Changelog\n\n## v1.1.0\n'));
+          expect(content, endsWith('Add release command. ([#abcdef0](https://github.com/Skyost/DartRelease/commit/abcdef0))\n\n## v1.0.0\nOld entry.\n'));
+        });
+      }
+
+      test('keeps Windows line endings', () async {
+        File('CHANGELOG.md').writeAsStringSync('# 📰 Changelog\r\n\r\n## v1.0.0\r\nOld entry.\r\n');
+        expect(await write(), isA<ReleaseProcessResultSuccess>());
+        final content = File('CHANGELOG.md').readAsStringSync();
+        expect(content, startsWith('# 📰 Changelog\r\n\r\n## v1.1.0\r\n'));
+        expect(content, endsWith('\r\n\r\n## v1.0.0\r\nOld entry.\r\n'));
+        expect(content.replaceAll('\r\n', ''), isNot(contains('\n')));
+      });
+
+      test('works when the changelog only contains its header', () async {
+        File('CHANGELOG.md').writeAsStringSync('# 📰 Changelog');
+        expect(await write(), isA<ReleaseProcessResultSuccess>());
+        expect(File('CHANGELOG.md').readAsStringSync(), startsWith('# 📰 Changelog\n\n## v1.1.0\n'));
+      });
+
+      for (final String content in ['# Another header\n\n## v1.0.0\nOld entry.\n', '# 📰', '']) {
+        test('fails without modifying a changelog that does not start with the header (${content.length} chars)', () async {
+          File('CHANGELOG.md').writeAsStringSync(content);
+          expect(await write(), isA<ReleaseProcessResultError>());
+          expect(File('CHANGELOG.md').readAsStringSync(), content);
+        });
+      }
+    });
   });
 }
 

@@ -58,11 +58,23 @@ $markdownEntryHeader
 $markdownEntryContent''';
     if (changeLogFile.existsSync()) {
       String fileContent = changeLogFile.readAsStringSync();
-      changeLogContent = '''$changeLogContent
-${fileContent.substring(changeLogHeader.length + 2)}''';
-    }
-    if (!changeLogContent.startsWith(changeLogHeader)) {
-      return ReleaseProcessResultError(error: 'Current changelog does not start with the expected header. If you have changed in the configuration, please reflect the changes in the changelog file.');
+      bool windowsLineEndings = fileContent.contains('\r\n');
+      if (windowsLineEndings) {
+        fileContent = fileContent.replaceAll('\r\n', '\n');
+      }
+      if (!fileContent.startsWith(changeLogHeader)) {
+        return ReleaseProcessResultError(
+          error: 'Current changelog does not start with the expected header ("$changeLogHeader"). If you have changed it in the configuration, please reflect the changes in the changelog file.',
+        );
+      }
+      String previousEntries = fileContent.substring(changeLogHeader.length).replaceFirst(RegExp(r'^\n+'), '');
+      if (previousEntries.isNotEmpty) {
+        changeLogContent = '''$changeLogContent
+$previousEntries''';
+      }
+      if (windowsLineEndings) {
+        changeLogContent = changeLogContent.replaceAll('\n', '\r\n');
+      }
     }
     cmd.info('Writing changelog content...');
     changeLogFile.writeAsStringSync(changeLogContent);
