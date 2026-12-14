@@ -44,6 +44,18 @@ void main() {
       expect(results.last, isA<ReleaseProcessResultSuccess>());
     });
 
+    test('runs the next processes after a non-stopping error, but still fails', () async {
+      final List<ReleaseProcessResult> results = [];
+      final bool success = await Release(
+        processes: const [_NonStoppingErrorProcess(), _ValueProcess()],
+        onResult: (process, result) => results.add(result),
+      ).release();
+
+      expect(success, isFalse);
+      expect(results, hasLength(2));
+      expect(results.last, isA<ReleaseProcessResultSuccess>());
+    });
+
     test('stops without failing when a process is cancelled with stop', () async {
       final List<ReleaseProcessResult> results = [];
       final bool success = await Release(
@@ -100,4 +112,14 @@ class _StopProcess with ReleaseProcess {
 
   @override
   ReleaseProcessResult run(Cmd cmd, List<ReleaseProcessResultValue> previousValues) => const ReleaseProcessResultCancelled(stop: true);
+}
+
+class _NonStoppingErrorProcess with ReleaseProcess {
+  const _NonStoppingErrorProcess();
+
+  @override
+  String get id => 'non-stopping-error';
+
+  @override
+  ReleaseProcessResult run(Cmd cmd, List<ReleaseProcessResultValue> previousValues) => ReleaseProcessResultError(error: 'Error.', stop: false);
 }

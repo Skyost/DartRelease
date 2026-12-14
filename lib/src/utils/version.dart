@@ -14,4 +14,8 @@ extension VersionUtils on Version {
     }
     return output.toString();
   }
+
+  /// Builds the Git tag name corresponding to this version.
+  /// The pre-release is included, but not the build.
+  String buildTagName({String prefix = ''}) => '$prefix${buildName(includePreRelease: true)}';
 }

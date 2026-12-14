@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:conventional_commit/conventional_commit.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:release/src/processes/process.dart';
+import 'package:release/src/processes/read_pubspec.dart';
 import 'package:release/src/utils/cmd.dart';
 import 'package:release/src/utils/git.dart';
+import 'package:release/src/utils/version.dart';
 
 /// A process that finds changes since the last tag.
 class FindChangesProcess with ReleaseProcess {
@@ -18,18 +20,21 @@ class FindChangesProcess with ReleaseProcess {
   @override
   Future<ReleaseProcessResult> run(Cmd cmd, List<ReleaseProcessResultValue> previousValues) async {
     Git git = Git(cmd: cmd);
-    String? lastTag = await git.findLastTag();
+    PubspecContent? pubspecContent = findValue<PubspecContent>(previousValues);
+    String tagPrefix = GitConfig.fromYaml(pubspecContent?.releaseConfig ?? {}).tagPrefix;
+    String initialTag = Version.none.buildTagName(prefix: tagPrefix);
+    String? lastTag = await git.findLastTag(prefix: tagPrefix);
     if (lastTag == null) {
-      bool createInitialTag = cmd.askQuestion('Cannot find any tag. Do you want to create an initial "0.0.0" tag on the first commit ?');
+      bool createInitialTag = cmd.askQuestion('Cannot find any tag. Do you want to create an initial "$initialTag" tag on the first commit ?');
       if (!createInitialTag) {
         return const ReleaseProcessResultCancelled(stop: true);
       }
       cmd.info('Creating initial tag...');
-      bool initialTagCreated = await git.createInitialTag();
+      bool initialTagCreated = await git.createInitialTag(initialTag);
       if (!initialTagCreated) {
         return ReleaseProcessResultError(error: 'Initial tag creation failed.');
       }
-      lastTag = await git.findLastTag();
+      lastTag = await git.findLastTag(prefix: tagPrefix);
       if (lastTag == null) {
         return ReleaseProcessResultError(error: 'Cannot find last tag.');
       }
@@ -42,7 +47,7 @@ class FindChangesProcess with ReleaseProcess {
     if (result.exitCode != 0) {
       return ReleaseProcessResultError(error: 'Failed to read Git changes (${result.exitCode}): ${result.stderr}');
     }
-    ChangeLogEntry changeLogEntry = ChangeLogEntry.parseGitLog(result.stdout, isInitialRelease: lastTag == '0.0.0');
+    ChangeLogEntry changeLogEntry = ChangeLogEntry.parseGitLog(result.stdout, isInitialRelease: lastTag == initialTag);
     if (changeLogEntry.isEmpty) {
       cmd.warning('Found no change.');
     } else {

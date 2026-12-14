@@ -43,7 +43,7 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     XmlElement? release = XmlElement(
       const XmlName.parts('release'),
       [
-        XmlAttribute(const XmlName.parts('version'), newVersion.version.buildName()),
+        XmlAttribute(const XmlName.parts('version'), newVersion.version.buildName(includePreRelease: true)),
         XmlAttribute(const XmlName.parts('date'), formatDate(DateTime.now())),
       ],
       [
@@ -54,7 +54,7 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
               XmlAttribute(const XmlName.parts('type'), 'details'),
             ],
             [
-              XmlText('https://github.com/$githubRepository/releases/tag/${newVersion.version.buildName()}'),
+              XmlText('https://github.com/$githubRepository/releases/tag/${newVersion.version.buildTagName(prefix: readGitConfig(pubspecContent).tagPrefix)}'),
             ],
           ),
         if (changeLogEntry != null)

@@ -29,7 +29,7 @@ class UpdateSnapcraftProcess with ReleaseProcess, PubspecDependantReleaseProcess
 
     cmd.info('Writing version to "${config.snapcraftPath}"...');
     YamlEditor editor = YamlEditor(snapcraftFile.readAsStringSync());
-    editor.update(['version'], newVersion.version.buildName());
+    editor.update(['version'], newVersion.version.buildName(includePreRelease: true));
     String newContent = editor.toString();
     snapcraftFile.writeAsStringSync(newContent);
     cmd.success('Done.');

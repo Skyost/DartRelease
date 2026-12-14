@@ -12,6 +12,9 @@ class ScriptedCmd extends Cmd {
   /// The prompts that have been displayed.
   final List<String> prompts = [];
 
+  /// The messages that have been displayed, whatever their level.
+  final List<String> messages = [];
+
   /// The commands that have been run.
   final List<List<String>> commands = [];
 
@@ -29,16 +32,16 @@ class ScriptedCmd extends Cmd {
   void prompt(String message) => prompts.add(message);
 
   @override
-  void info(Object? message) {}
+  void info(Object? message) => messages.add('$message');
 
   @override
-  void success(Object? message) {}
+  void success(Object? message) => messages.add('$message');
 
   @override
-  void warning(Object? message) {}
+  void warning(Object? message) => messages.add('$message');
 
   @override
-  void error(Object? message) {}
+  void error(Object? message) => messages.add('$message');
 
   @override
   String? readLine() => answers.isEmpty ? null : answers.removeAt(0);

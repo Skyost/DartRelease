@@ -1,0 +1,89 @@
+import 'dart:io';
+
+import 'package:release/release.dart';
+import 'package:test/test.dart';
+
+import '../support/scripted_cmd.dart';
+
+void main() {
+  PubspecContent pubspecContent({Map<String, dynamic>? git}) => PubspecContent.fromYaml({
+    'version': '1.0.0',
+    if (git != null) 'release': {'git': git},
+  }, '');
+
+  /// Simulates a repository where `pubspec.lock` is ignored.
+  ProcessResult onRun(String executable, List<String> arguments) => ProcessResult(0, arguments.first == 'check-ignore' && arguments.last != 'pubspec.lock' ? 1 : 0, '', '');
+
+  test('does nothing when no file has been changed', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y']);
+    expect(await const CommitAndPushProcess().run(cmd, [pubspecContent()]), isA<ReleaseProcessResultCancelled>());
+    expect(cmd.commands, isEmpty);
+  });
+
+  test('commits the changed files, except the ignored ones, and pushes the current branch', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: onRun);
+    final ReleaseProcessResult result = await const CommitAndPushProcess().run(cmd, [
+      pubspecContent(),
+      const MarkdownEntryContent(content: ''),
+      const PubspecUpdated(newContent: ''),
+      const SnapcraftUpdated(snapcraftPath: 'snap/snapcraft.yaml', newContent: ''),
+    ]);
+
+    final CommitPushResult value = (result as ReleaseProcessResultSuccess<CommitPushResult>).value;
+    expect(value.committed, isTrue);
+    expect(value.pushed, isTrue);
+    expect(cmd.commands.where((command) => command[1] != 'check-ignore'), [
+      ['git', 'add', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
+      ['git', 'commit', '-m', 'chore(version): Updated version and changelog.'],
+      ['git', 'push', 'origin', 'HEAD'],
+    ]);
+  });
+
+  test('uses the configured remote, branch and commit message', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: onRun);
+    await const CommitAndPushProcess().run(cmd, [
+      pubspecContent(git: {'remoteName': 'upstream', 'branch': 'master', 'newVersionCommitMessage': 'chore: Release.'}),
+      const MarkdownEntryContent(content: ''),
+    ]);
+
+    expect(
+      cmd.commands,
+      containsAll([
+        ['git', 'commit', '-m', 'chore: Release.'],
+        ['git', 'push', 'upstream', 'master'],
+      ]),
+    );
+  });
+
+  test('still reads the branch from the deprecated "remote" field', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: onRun);
+    await const CommitAndPushProcess().run(cmd, [
+      pubspecContent(git: {'remote': 'main'}),
+      const MarkdownEntryContent(content: ''),
+    ]);
+
+    expect(cmd.commands.last, ['git', 'push', 'origin', 'main']);
+  });
+
+  test('commits without pushing when the user does not want to push', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'n'], onRun: onRun);
+    final ReleaseProcessResult result = await const CommitAndPushProcess().run(cmd, [
+      pubspecContent(),
+      const MarkdownEntryContent(content: ''),
+    ]);
+
+    final CommitPushResult value = (result as ReleaseProcessResultSuccess<CommitPushResult>).value;
+    expect(value.committed, isTrue);
+    expect(value.pushed, isFalse);
+    expect(cmd.commands.any((command) => command[1] == 'push'), isFalse);
+  });
+
+  test('reports a failed commit', () async {
+    final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: (executable, arguments) => ProcessResult(0, arguments.first == 'commit' ? 1 : 0, '', ''));
+    final ReleaseProcessResult result = await const CommitAndPushProcess().run(cmd, [
+      pubspecContent(),
+      const MarkdownEntryContent(content: ''),
+    ]);
+    expect(result, isA<ReleaseProcessResultError>());
+  });
+}

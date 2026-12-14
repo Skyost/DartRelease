@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:pub_semver/pub_semver.dart';
 import 'package:release/src/utils/cmd.dart';
 
 /// A simple Git utility.
@@ -14,40 +13,59 @@ class Git {
   });
 
   /// Finds the last tag of the current git repository.
-  Future<String?> findLastTag() async {
+  /// If [prefix] is not empty, only the tags starting with it are considered.
+  Future<String?> findLastTag({String prefix = ''}) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
-      arguments: ['describe', '--tags', '--abbrev=0'],
+      arguments: [
+        'describe',
+        '--tags',
+        '--abbrev=0',
+        if (prefix.isNotEmpty) '--match=$prefix*',
+      ],
     );
-    switch (result.exitCode) {
-      case 0:
-        return result.stdout.replaceAll('\n', '');
+    if (result.exitCode != 0) {
+      return null;
     }
-    return null;
+    String tag = result.stdout.toString().trim();
+    return tag.isEmpty ? null : tag;
   }
 
   /// Creates the initial tag on the first commit.
-  Future<bool> createInitialTag() async {
+  Future<bool> createInitialTag(String name) async {
     String? firstCommit = await findLastCommit(reverse: true);
     if (firstCommit == null) {
       return false;
     }
     ProcessResult result = await cmd.run(
       executable: 'git',
-      arguments: ['tag', '-a', '0.0.0', firstCommit, '-m', 'First commit.'],
+      arguments: ['tag', '-a', name, firstCommit, '-m', 'First commit.'],
     );
     return result.exitCode == 0;
   }
 
-  /// Finds the last commit.
+  /// Finds the last commit (or the first one, if [reverse] is `true`).
   Future<String?> findLastCommit({bool reverse = false}) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
       arguments: ['log', '--oneline', if (reverse) '--reverse'],
     );
-    List<String> lines = result.stdout.split('\n');
+    List<String> lines = result.stdout.toString().split('\n');
     String? lastCommit = lines.isEmpty ? null : lines.first.split(' ').first.trim();
     return lastCommit?.isEmpty == true ? null : lastCommit;
+  }
+
+  /// Returns the full hash of the current commit.
+  Future<String?> findCurrentCommitHash() async {
+    ProcessResult result = await cmd.run(
+      executable: 'git',
+      arguments: ['rev-parse', 'HEAD'],
+    );
+    if (result.exitCode != 0) {
+      return null;
+    }
+    String hash = result.stdout.toString().trim();
+    return hash.isEmpty ? null : hash;
   }
 
   /// Commits the given files.
@@ -83,24 +101,28 @@ class Git {
     return result.exitCode == 0;
   }
 
-  /// Pushes the current branch.
-  Future<bool> push(String branch) async {
+  /// Pushes the given [refspec] (defaults to the current branch) to the [remote].
+  Future<bool> push({
+    String remote = 'origin',
+    String refspec = 'HEAD',
+  }) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
-      arguments: ['push', 'origin', branch],
+      arguments: ['push', remote, refspec],
     );
     return result.exitCode == 0;
   }
 
-  /// Tags the given version.
-  Future<bool> tag(Version version) async {
+  /// Creates an annotated tag named [name].
+  Future<bool> tag(String name, {String? message}) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
-      arguments: ['tag', '-a', version.toString(), '-m', 'v$version'],
+      arguments: ['tag', '-a', name, '-m', message ?? name],
     );
     return result.exitCode == 0;
   }
 
+  /// Fetches using the given [arguments].
   Future<bool> fetch(List<String> arguments) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
@@ -108,4 +130,48 @@ class Git {
     );
     return result.exitCode == 0;
   }
+}
+
+/// Holds the Git configuration fields, shared by several processes.
+class GitConfig {
+  /// The name of the Git remote.
+  ///
+  /// Read from the `remoteName` field in the `git` section of the `release` section
+  /// of the pubspec.yaml file.
+  /// Defaults to `origin`.
+  final String remoteName;
+
+  /// The branch to push. If `null`, the current branch is pushed.
+  ///
+  /// Read from the `branch` field in the `git` section of the `release` section
+  /// of the pubspec.yaml file (or from the deprecated `remote` field).
+  /// Defaults to `null`.
+  final String? branch;
+
+  /// The prefix of the version tags (eg. `v`).
+  ///
+  /// Read from the `tagPrefix` field in the `git` section of the `release` section
+  /// of the pubspec.yaml file.
+  /// Defaults to an empty string.
+  final String tagPrefix;
+
+  /// Creates a new [GitConfig] instance.
+  const GitConfig({
+    this.remoteName = 'origin',
+    this.branch,
+    this.tagPrefix = '',
+  });
+
+  /// Creates a [GitConfig] from a YAML config.
+  factory GitConfig.fromYaml(Map releaseConfig) {
+    Map git = releaseConfig['git'] ?? {};
+    return GitConfig(
+      remoteName: git['remoteName'] ?? 'origin',
+      branch: git['branch'] ?? git['remote'],
+      tagPrefix: git['tagPrefix'] ?? '',
+    );
+  }
+
+  /// The refspec to push.
+  String get pushRefspec => branch ?? 'HEAD';
 }

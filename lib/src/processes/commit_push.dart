@@ -26,6 +26,7 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     }
 
     _CommitAndPushProcessConfig config = _readConfig(pubspecContent);
+    GitConfig gitConfig = readGitConfig(pubspecContent);
     cmd.info('Committing changes...');
     Git git = Git(cmd: cmd);
     bool commitResult = await git.commit(
@@ -48,7 +49,7 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     bool pushResult = false;
     if (push) {
       cmd.info('Pushing...');
-      pushResult = await git.push(config.remoteBranch);
+      pushResult = await git.push(remote: gitConfig.remoteName, refspec: gitConfig.pushRefspec);
       if (!pushResult) {
         return ReleaseProcessResultError(error: 'Push failed.');
       }
@@ -76,17 +77,9 @@ class _CommitAndPushProcessConfig {
   /// Defaults to `chore(version): Updated version and changelog.`.
   final String newVersionCommitMessage;
 
-  /// The name of the remote branch.
-  ///
-  /// Read from the `remote` field in the `git` section of the `release` section
-  /// of the pubspec.yaml file.
-  /// Defaults to `main`.
-  final String remoteBranch;
-
   /// Creates a new [_CommitAndPushProcessConfig] instance.
   const _CommitAndPushProcessConfig({
     required this.newVersionCommitMessage,
-    required this.remoteBranch,
   });
 
   /// Creates a [_CommitAndPushProcessConfig] from a YAML config.
@@ -94,7 +87,6 @@ class _CommitAndPushProcessConfig {
     Map git = releaseConfig['git'] ?? {};
     return _CommitAndPushProcessConfig(
       newVersionCommitMessage: git['newVersionCommitMessage'] ?? 'chore(version): Updated version and changelog.',
-      remoteBranch: git['remote'] ?? 'main',
     );
   }
 }

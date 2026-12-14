@@ -24,6 +24,7 @@ class Release {
   Future<bool> release() async {
     Cmd cmd = Cmd(verbose: verbose);
     List<ReleaseProcessResultValue> results = [];
+    bool success = true;
     for (ReleaseProcess process in processes) {
       ReleaseProcessResult result;
       try {
@@ -37,12 +38,15 @@ class Release {
           results.add(value);
         case ReleaseProcessResultCancelled(:bool stop):
           if (stop) {
-            return true;
+            return success;
           }
-        case ReleaseProcessResultError():
-          return false;
+        case ReleaseProcessResultError(:bool stop):
+          success = false;
+          if (stop) {
+            return success;
+          }
       }
     }
-    return true;
+    return success;
   }
 }

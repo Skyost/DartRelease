@@ -10,3 +10,4 @@ library;
 export 'src/processes/processes.dart';
 export 'src/release.dart';
 export 'src/utils/cmd.dart';
+export 'src/utils/git.dart' show GitConfig;

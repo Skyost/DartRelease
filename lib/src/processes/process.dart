@@ -111,9 +111,14 @@ class ReleaseProcessResultError extends ReleaseProcessResult {
   /// The stack trace.
   final StackTrace stackTrace;
 
+  /// Whether the release process should stop.
+  /// If `false`, the next processes are run, but the release is still considered as failed.
+  final bool stop;
+
   /// Creates a new [ReleaseProcessResultError] instance.
   ReleaseProcessResultError({
     required this.error,
     StackTrace? stackTrace,
+    this.stop = true,
   }) : stackTrace = stackTrace ?? StackTrace.current;
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:release/src/processes/process.dart';
 import 'package:release/src/utils/cmd.dart';
+import 'package:release/src/utils/git.dart';
 import 'package:yaml/yaml.dart' as yaml;
 
 /// A process that reads the pubspec.yaml file.
@@ -49,6 +50,9 @@ class PubspecContent with ReleaseProcessResultValue {
   /// The content of the pubspec.yaml file.
   final Map _content;
 
+  /// The `release` section of the pubspec.yaml file.
+  Map get releaseConfig => _content['release'] ?? {};
+
   /// Creates a new [PubspecContent] instance.
   const PubspecContent({
     required this.version,
@@ -82,7 +86,10 @@ mixin PubspecDependantReleaseProcess on ReleaseProcess {
   FutureOr<ReleaseProcessResult> runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent);
 
   /// Reads the configuration from the pubspec.yaml file.
-  Map readConfig(PubspecContent pubspecContent) => pubspecContent._content['release'] ?? {};
+  Map readConfig(PubspecContent pubspecContent) => pubspecContent.releaseConfig;
+
+  /// Reads the Git configuration from the pubspec.yaml file.
+  GitConfig readGitConfig(PubspecContent pubspecContent) => GitConfig.fromYaml(readConfig(pubspecContent));
 
   /// The Github repository.
   /// Syntax is `username/repository`. May be `null`.

@@ -4,6 +4,8 @@ import 'package:pub_semver/pub_semver.dart';
 import 'package:release/release.dart';
 import 'package:test/test.dart';
 
+import '../support/scripted_cmd.dart';
+
 void main() {
   group('ConventionalCommitWithHash', () {
     for (final int length in [4, 7, 8, 12, 40, 64]) {
@@ -57,6 +59,30 @@ void main() {
       expect(entry.changeCount, 1);
       expect(entry['chore']?.single.hash, '2bdce524');
       expect(entry.filter(ignoredHashes: ['2bdce524']).isEmpty, isTrue);
+    });
+
+    test('only considers the tags matching the configured prefix', () async {
+      bool tagCreated = false;
+      final ScriptedCmd cmd = ScriptedCmd(
+        answers: ['y'],
+        onRun: (executable, arguments) => switch (arguments.first) {
+          'describe' => ProcessResult(0, arguments.contains('--match=v*') && tagCreated ? 0 : 128, 'v0.0.0\n', ''),
+          'log' => ProcessResult(0, 0, 'abcdef0 feat: Add something.\n', ''),
+          'tag' => ProcessResult(0, (tagCreated = true) ? 0 : 1, '', ''),
+          _ => ProcessResult(0, 0, '', ''),
+        },
+      );
+      final ReleaseProcessResult result = await const FindChangesProcess().run(cmd, [
+        PubspecContent.fromYaml({
+          'version': '0.0.1',
+          'release': {
+            'git': {'tagPrefix': 'v'},
+          },
+        }, ''),
+      ]);
+
+      expect((result as ReleaseProcessResultSuccess<ChangeLogEntry>).value.isInitialRelease, isTrue);
+      expect(cmd.commands, contains(equals(['git', 'tag', '-a', 'v0.0.0', 'abcdef0', '-m', 'First commit.'])));
     });
 
     test('reports a failed Git log instead of succeeding with no changes', () async {
