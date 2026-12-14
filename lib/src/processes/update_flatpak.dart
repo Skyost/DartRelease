@@ -78,7 +78,8 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       ],
     );
 
-    XmlDocument document = XmlDocument.parse(flatpakFile.readAsStringSync());
+    String originalContent = flatpakFile.readAsStringSync();
+    XmlDocument document = XmlDocument.parse(originalContent);
     _insertRelease(document, release);
 
     String newContent = document.toXmlString();
@@ -93,6 +94,7 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       value: FlatpakUpdated(
         flatpakPath: config.flatpakPath,
         newContent: newContent,
+        originalContents: readOptions(previousValues).dryRun ? const {} : {config.flatpakPath: originalContent},
       ),
     );
   }
@@ -220,16 +222,20 @@ class _UpdateFlatpakProcessConfig {
 }
 
 /// The result of the [UpdateFlatpakProcess].
-class FlatpakUpdated with ReleaseProcessResultValue {
+class FlatpakUpdated with ReleaseProcessResultValue, ReleaseProcessModifiedFiles {
   /// The path to the flatpak metadata file.
   final String flatpakPath;
 
   /// The new content of the flatpak.yaml file.
   final String newContent;
 
+  @override
+  final Map<String, String?> originalContents;
+
   /// Creates a new [FlatpakUpdated] instance.
   const FlatpakUpdated({
     required this.flatpakPath,
     required this.newContent,
+    this.originalContents = const {},
   });
 }

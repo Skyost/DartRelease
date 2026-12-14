@@ -28,7 +28,8 @@ class UpdateSnapcraftProcess with ReleaseProcess, PubspecDependantReleaseProcess
     }
 
     String version = newVersion.version.buildName(includePreRelease: true);
-    YamlEditor editor = YamlEditor(snapcraftFile.readAsStringSync());
+    String originalContent = snapcraftFile.readAsStringSync();
+    YamlEditor editor = YamlEditor(originalContent);
     editor.update(['version'], version);
     String newContent = editor.toString();
     if (readOptions(previousValues).dryRun) {
@@ -43,6 +44,7 @@ class UpdateSnapcraftProcess with ReleaseProcess, PubspecDependantReleaseProcess
       value: SnapcraftUpdated(
         snapcraftPath: config.snapcraftPath,
         newContent: newContent,
+        originalContents: readOptions(previousValues).dryRun ? const {} : {config.snapcraftPath: originalContent},
       ),
     );
   }
@@ -70,16 +72,20 @@ class _UpdateSnapcraftProcessConfig {
 }
 
 /// The result of the [UpdateSnapcraftProcess].
-class SnapcraftUpdated with ReleaseProcessResultValue {
+class SnapcraftUpdated with ReleaseProcessResultValue, ReleaseProcessModifiedFiles {
   /// The path to the snapcraft.yaml file.
   final String snapcraftPath;
 
   /// The new content of the snapcraft.yaml file.
   final String newContent;
 
+  @override
+  final Map<String, String?> originalContents;
+
   /// Creates a new [SnapcraftUpdated] instance.
   const SnapcraftUpdated({
     required this.snapcraftPath,
     required this.newContent,
+    this.originalContents = const {},
   });
 }

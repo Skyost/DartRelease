@@ -56,8 +56,9 @@ ${Template.parse(config.markdownEntryHeaderTemplate, data: data).render()}
 
 $markdownEntryHeader
 $markdownEntryContent''';
-    if (changeLogFile.existsSync()) {
-      String fileContent = changeLogFile.readAsStringSync();
+    String? originalContent = changeLogFile.existsSync() ? changeLogFile.readAsStringSync() : null;
+    if (originalContent != null) {
+      String fileContent = originalContent;
       bool windowsLineEndings = fileContent.contains('\r\n');
       if (windowsLineEndings) {
         fileContent = fileContent.replaceAll('\r\n', '\n');
@@ -90,6 +91,7 @@ $previousEntries''';
     return ReleaseProcessResultSuccess(
       value: MarkdownEntryContent(
         content: markdownEntryContent,
+        originalContents: {changeLogFile.path: originalContent},
       ),
     );
   }
@@ -217,12 +219,16 @@ class _WriteChangelogProcessConfig {
 }
 
 /// The result of the [WriteChangelogProcess].
-class MarkdownEntryContent with ReleaseProcessResultValue {
+class MarkdownEntryContent with ReleaseProcessResultValue, ReleaseProcessModifiedFiles {
   /// The content of the entry.
   final String content;
+
+  @override
+  final Map<String, String?> originalContents;
 
   /// Creates a new [MarkdownEntryContent] instance.
   const MarkdownEntryContent({
     required this.content,
+    this.originalContents = const {},
   });
 }

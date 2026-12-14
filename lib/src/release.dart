@@ -1,6 +1,8 @@
+import 'package:release/src/processes/commit_push.dart';
 import 'package:release/src/processes/process.dart';
 import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
+import 'package:release/src/utils/files.dart';
 
 /// The `release` utility main class.
 class Release {
@@ -51,10 +53,35 @@ class Release {
         case ReleaseProcessResultError(:bool stop):
           success = false;
           if (stop) {
+            _rollback(cmd, results);
             return success;
           }
       }
     }
+    if (!success) {
+      _rollback(cmd, results);
+    }
     return success;
+  }
+
+  /// Restores the files modified by the processes, if they have not been committed.
+  void _rollback(Cmd cmd, List<ReleaseProcessResultValue> results) {
+    if (results.whereType<CommitPushResult>().any((result) => result.committed)) {
+      return;
+    }
+    Map<String, String?> originalContents = {};
+    for (ReleaseProcessModifiedFiles result in results.whereType<ReleaseProcessModifiedFiles>().toList().reversed) {
+      originalContents.addAll(result.originalContents);
+    }
+    if (originalContents.isEmpty) {
+      return;
+    }
+    cmd.info('Restoring the modified files (${originalContents.keys.join(', ')})...');
+    try {
+      restoreFiles(originalContents);
+      cmd.success('Done.');
+    } catch (ex) {
+      cmd.error('Cannot restore the modified files : $ex');
+    }
   }
 }

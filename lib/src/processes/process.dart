@@ -81,6 +81,14 @@ mixin ReleaseProcess {
 /// A value used by a [ReleaseProcess].
 mixin ReleaseProcessResultValue {}
 
+/// A [ReleaseProcessResultValue] of a process that has modified some files,
+/// allowing to restore them if the release fails.
+mixin ReleaseProcessModifiedFiles on ReleaseProcessResultValue {
+  /// The original contents of the modified files, by path.
+  /// A `null` content means that the file did not exist.
+  Map<String, String?> get originalContents;
+}
+
 /// The result of a [ReleaseProcess].
 sealed class ReleaseProcessResult {
   /// Creates a new [ReleaseProcessResult] instance.
