@@ -10,7 +10,7 @@ class Release {
   final List<ReleaseProcess> processes;
 
   /// Called when a process result is received.
-  final Function(ReleaseProcess, ReleaseProcessResult)? onResult;
+  final void Function(ReleaseProcess process, ReleaseProcessResult result)? onResult;
 
   /// Creates a new [Release] instance.
   const Release({
@@ -20,17 +20,29 @@ class Release {
   });
 
   /// Runs the release process.
-  Future<void> release() async {
+  /// Returns `false` if a process has failed.
+  Future<bool> release() async {
     Cmd cmd = Cmd(verbose: verbose);
     List<ReleaseProcessResultValue> results = [];
     for (ReleaseProcess process in processes) {
-      ReleaseProcessResult result = await process.run(cmd, results);
+      ReleaseProcessResult result;
+      try {
+        result = await process.run(cmd, results);
+      } catch (ex, stackTrace) {
+        result = ReleaseProcessResultError(error: ex, stackTrace: stackTrace);
+      }
       onResult?.call(process, result);
-      if (result is ReleaseProcessResultSuccess) {
-        results.add(result.value);
-      } else if (result is ReleaseProcessResultError || (result is ReleaseProcessResultCancelled && result.stop)) {
-        break;
+      switch (result) {
+        case ReleaseProcessResultSuccess(:ReleaseProcessResultValue value):
+          results.add(value);
+        case ReleaseProcessResultCancelled(:bool stop):
+          if (stop) {
+            return true;
+          }
+        case ReleaseProcessResultError():
+          return false;
       }
     }
+    return true;
   }
 }

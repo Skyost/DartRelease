@@ -4,7 +4,7 @@ import 'package:args/args.dart';
 import 'package:release/release.dart';
 
 /// This utility :
-/// - Gets what has been commited this the latest version.
+/// - Gets what has been committed since the latest version.
 /// - Generates a changelog.
 /// - Bumps the version.
 /// - Makes a git tag.
@@ -15,7 +15,8 @@ Future<void> main(List<String> args) async {
   parser.addOption(
     'processes',
     abbr: 'p',
-    help: 'Comma separated list of processes to run. If not specified, all processes will be run.',
+    help: 'Comma separated list of processes to run. If not specified, all processes will be run.\nAvailable processes : ${ReleaseProcess.allProcesses.map((process) => process.id).join(', ')}.',
+    valueHelp: 'ids',
   );
   parser.addFlag(
     'verbose',
@@ -28,28 +29,49 @@ Future<void> main(List<String> args) async {
     help: 'Prints this help message.',
     negatable: false,
   );
-  ArgResults results = parser.parse(args);
+
+  Cmd cmd = const Cmd(verbose: false);
+  ArgResults results;
+  List<ReleaseProcess> processes;
+  try {
+    results = parser.parse(args);
+    String? wantedProcesses = results.option('processes');
+    processes = wantedProcesses == null ? ReleaseProcess.allProcesses : ReleaseProcess.parseIds(wantedProcesses);
+  } on FormatException catch (ex) {
+    _printUsageError(cmd, ex.message, parser);
+    return;
+  } on ArgumentError catch (ex) {
+    _printUsageError(cmd, ex.message, parser);
+    return;
+  }
+
   if (results.flag('help')) {
     stdout.writeln(parser.usage);
     return;
   }
-  List<ReleaseProcess> processes = ReleaseProcess.allProcesses;
-  List<ReleaseProcess>? wantedProcesses = results.option('processes')?.split(',').map(ReleaseProcess.fromId).whereType<ReleaseProcess>().toList();
-  if (wantedProcesses != null && wantedProcesses.isNotEmpty) {
-    processes = wantedProcesses;
-  }
 
+  bool verbose = results.flag('verbose');
   Release release = Release(
-    verbose: results.flag('verbose'),
+    verbose: verbose,
     processes: processes,
     onResult: (process, result) {
       if (result is ReleaseProcessResultError) {
-        Cmd cmd = Cmd(verbose: results.flag('verbose'));
-        cmd.error('An error occurred during the execution of the process ${process.runtimeType}.');
+        cmd.error('An error occurred during the execution of the "${process.id}" process.');
         cmd.error(result.error);
-        stderr.writeln(result.stackTrace);
+        if (verbose) {
+          stderr.writeln(result.stackTrace);
+        }
       }
     },
   );
-  await release.release();
+  if (!await release.release()) {
+    exitCode = 1;
+  }
+}
+
+/// Prints an usage error and sets the exit code accordingly.
+void _printUsageError(Cmd cmd, Object? message, ArgParser parser) {
+  cmd.error(message);
+  stderr.writeln(parser.usage);
+  exitCode = 64;
 }

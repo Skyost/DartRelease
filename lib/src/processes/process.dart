@@ -42,6 +42,34 @@ mixin ReleaseProcess {
     }
     return null;
   }
+
+  /// Parses a comma separated list of process ids.
+  ///
+  /// Throws an [ArgumentError] if an id is unknown, so that a typo does not
+  /// silently run unwanted processes.
+  static List<ReleaseProcess> parseIds(String ids) {
+    List<ReleaseProcess> result = [];
+    List<String> unknownIds = [];
+    for (String id in ids.split(',')) {
+      String trimmed = id.trim();
+      if (trimmed.isEmpty) {
+        continue;
+      }
+      ReleaseProcess? process = fromId(trimmed);
+      if (process == null) {
+        unknownIds.add(trimmed);
+      } else {
+        result.add(process);
+      }
+    }
+    if (unknownIds.isNotEmpty) {
+      throw ArgumentError('Unknown process ${unknownIds.length == 1 ? 'id' : 'ids'} : ${unknownIds.join(', ')}. Available ids are : ${allProcesses.map((process) => process.id).join(', ')}.');
+    }
+    if (result.isEmpty) {
+      throw ArgumentError('No process id given.');
+    }
+    return result;
+  }
 }
 
 /// A value used by a [ReleaseProcess].
