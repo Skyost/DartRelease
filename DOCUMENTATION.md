@@ -22,7 +22,7 @@ previous ones have produced (eg. the new version), and is skipped when it has no
 | Id                                | What it does                                                                                                                                                    | Skipped when                                                     |
 |-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
 | `read-pubspec`                    | Reads the current version and the configuration from _pubspec.yaml_.                                                                                           | Never (fails if there is no _pubspec.yaml_ or no version).        |
-| `check-repository`                | Checks that everything is ready for a release (see [Checks](#checks)). Fails before anything is modified.                                                      | All checks are disabled.                                         |
+| `check-repository`                | Checks that the repository is ready for a release (see [Checks](#checks)). Fails before anything is modified.                                                  | All repository checks are disabled.                              |
 | `find-changes`                    | Finds the last tag, and reads the Conventional Commits made since then. If there is no tag at all, proposes to create a `0.0.0` tag on the first commit.        | Never.                                                           |
 | `new-version`                     | Proposes a new version (see [Version](#version)), that you can accept or replace.                                                                              | No changes have been read.                                       |
 | `ask-ignored-scopes-types-hashes` | Asks for the commit scopes, types and hashes to hide from the changelog.                                                                                       | Never.                                                           |
@@ -30,6 +30,7 @@ previous ones have produced (eg. the new version), and is skipped when it has no
 | `update-pubspec`                  | Writes the new version to _pubspec.yaml_, and runs `dart pub get`.                                                                                             | No new version has been chosen.                                  |
 | `update-flatpak`                  | Adds a `<release>` entry to your Flatpak metadata file.                                                                                                        | The file does not exist.                                         |
 | `update-snapcraft`                | Writes the new version to your _snapcraft.yaml_ file.                                                                                                          | The file does not exist.                                         |
+| `check-package`                   | Validates the prepared package with `dart pub publish --dry-run`, before committing anything.                                                                  | `checks.pubPublishDryRun` is disabled, or `publish_to: none`.     |
 | `commit-and-push`                 | Asks to commit the modified files, then to push them.                                                                                                          | No file has been modified.                                       |
 | `create-github-release`           | Asks to create a [Github release](#github-releases) (and its tag) for the pushed commit.                                                                       | No Github repository is configured, or nothing has been pushed.  |
 | `create-tag`                      | Asks to create a tag (and to push it, if the commit has been pushed).                                                                                          | Nothing has been committed, or a Github release has been created. |
@@ -124,7 +125,7 @@ following variables :
 
 | Variable      | Description                                                       | Available in       |
 |---------------|-------------------------------------------------------------------|--------------------|
-| `version`     | The new version, without its build number (eg. `1.2.0`).          | All templates.     |
+| `version`     | The new version, without its build number (eg. `1.2.0-beta.1`).   | All templates.     |
 | `build`       | The build number of the new version, as a list (eg. `[42]`).       | All templates.     |
 | `date`        | The release date.                                                 | All templates.     |
 | `repo`        | The Github repository (eg. `me/my_app`), if any.                  | All templates.     |
@@ -173,15 +174,19 @@ Tags are named after the version, including its pre-release but not its build nu
 
 ### Checks
 
-These checks are made by the `check-repository` process, before anything is modified. Set
-`checks: false` to disable all of them.
+The first three checks are made by the `check-repository` process, before anything is modified.
+The last one is made by the `check-package` process, once the files have been updated but before
+they are committed. Set `checks: false` to disable all of them.
 
 | Field              | Description                                                                                                             |
 |--------------------|-------------------------------------------------------------------------------------------------------------------------|
 | `cleanWorkingTree` | Checks that there are no uncommitted changes (untracked files are ignored).                                             |
 | `branch`           | Checks that the current branch is the configured `git.branch`. Has no effect if no branch is configured.                |
 | `upToDate`         | Fetches the remote branch, and checks that the current branch is not behind it.                                         |
-| `pubPublishDryRun` | Runs `dart pub publish --dry-run` (unless `publish_to: none`). Warnings are displayed, but do not prevent the release.   |
+| `pubPublishDryRun` | Runs `dart pub publish --dry-run` on the prepared package (unless `publish_to: none`). Warnings are displayed, but do not prevent the release. |
+
+In dry run mode, the checks that would need to fetch the remote branch or to resolve the
+dependencies are only displayed.
 
 ### Other files
 
