@@ -27,6 +27,9 @@ class Cmd {
   /// Writes an error to stderr in red.
   void error(Object? message) => stderr.writeln(_colorize(message, 31, stderr));
 
+  /// Writes what would be done, in dry run mode.
+  void dryRun(Object? message) => info('[Dry run] $message');
+
   /// Writes a bold prompt without a trailing newline.
   void prompt(String message) => stdout.write(_colorize(message, 1, stdout));
 

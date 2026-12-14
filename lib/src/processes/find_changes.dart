@@ -24,11 +24,21 @@ class FindChangesProcess with ReleaseProcess {
     String tagPrefix = GitConfig.fromYaml(pubspecContent?.releaseConfig ?? {}).tagPrefix;
     String initialTag = Version.none.buildTagName(prefix: tagPrefix);
     String? lastTag = await git.findLastTag(prefix: tagPrefix);
+    bool isInitialRelease = lastTag == initialTag;
     if (lastTag == null) {
       bool createInitialTag = cmd.askQuestion('Cannot find any tag. Do you want to create an initial "$initialTag" tag on the first commit ?');
       if (!createInitialTag) {
         return const ReleaseProcessResultCancelled(stop: true);
       }
+      isInitialRelease = true;
+    }
+    if (lastTag == null && readOptions(previousValues).dryRun) {
+      lastTag = await git.findLastCommit(reverse: true);
+      if (lastTag == null) {
+        return ReleaseProcessResultError(error: 'Cannot find the first commit.');
+      }
+      cmd.dryRun('Would create the "$initialTag" tag on the first commit ($lastTag).');
+    } else if (lastTag == null) {
       cmd.info('Creating initial tag...');
       bool initialTagCreated = await git.createInitialTag(initialTag);
       if (!initialTagCreated) {
@@ -38,8 +48,10 @@ class FindChangesProcess with ReleaseProcess {
       if (lastTag == null) {
         return ReleaseProcessResultError(error: 'Cannot find last tag.');
       }
+      cmd.info('Last tag is "$lastTag".');
+    } else {
+      cmd.info('Last tag is "$lastTag".');
     }
-    cmd.info('Last tag is "$lastTag".');
     ProcessResult result = await cmd.run(
       executable: 'git',
       arguments: ['log', '$lastTag..HEAD', '--format=${ChangeLogEntry.gitLogFormat}'],
@@ -47,7 +59,7 @@ class FindChangesProcess with ReleaseProcess {
     if (result.exitCode != 0) {
       return ReleaseProcessResultError(error: 'Failed to read Git changes (${result.exitCode}): ${result.stderr}');
     }
-    ChangeLogEntry changeLogEntry = ChangeLogEntry.parseGitLog(result.stdout, isInitialRelease: lastTag == initialTag);
+    ChangeLogEntry changeLogEntry = ChangeLogEntry.parseGitLog(result.stdout, isInitialRelease: isInitialRelease);
     if (changeLogEntry.isEmpty) {
       cmd.warning('Found no change.');
     } else {

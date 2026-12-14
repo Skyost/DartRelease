@@ -27,18 +27,32 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
 
     _CommitAndPushProcessConfig config = _readConfig(pubspecContent);
     GitConfig gitConfig = readGitConfig(pubspecContent);
+    List<String> files = [
+      if (hasPubspecChanged) ...[
+        'pubspec.yaml',
+        'pubspec.lock',
+      ],
+      if (flatpakUpdated != null) flatpakUpdated.flatpakPath,
+      if (snapcraftUpdated != null) snapcraftUpdated.snapcraftPath,
+      if (hasChangelogChanged) 'CHANGELOG.md',
+    ];
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would commit ${files.join(', ')} with the message "${config.newVersionCommitMessage}".');
+      bool push = cmd.askQuestion('Do you want to push the changes ?');
+      if (push) {
+        cmd.dryRun('Would push "${gitConfig.pushRefspec}" to "${gitConfig.remoteName}".');
+      }
+      return ReleaseProcessResultSuccess(
+        value: CommitPushResult(
+          committed: true,
+          pushed: push,
+        ),
+      );
+    }
     cmd.info('Committing changes...');
     Git git = Git(cmd: cmd);
     bool commitResult = await git.commit(
-      files: [
-        if (hasPubspecChanged) ...[
-          'pubspec.yaml',
-          'pubspec.lock',
-        ],
-        if (flatpakUpdated != null) flatpakUpdated.flatpakPath,
-        if (snapcraftUpdated != null) snapcraftUpdated.snapcraftPath,
-        if (hasChangelogChanged) 'CHANGELOG.md',
-      ],
+      files: files,
       message: config.newVersionCommitMessage,
     );
     if (!commitResult) {

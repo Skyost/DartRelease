@@ -30,7 +30,9 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return const ReleaseProcessResultCancelled();
     }
 
-    cmd.info('Updating "${config.flatpakPath}"...');
+    if (!readOptions(previousValues).dryRun) {
+      cmd.info('Updating "${config.flatpakPath}"...');
+    }
 
     ChangeLogEntry? changeLogEntry = findValue<ChangeLogEntry>(previousValues)?.filter(
       ignoredScopes: ignoredScopesTypesHashes.scopes,
@@ -80,8 +82,12 @@ class UpdateFlatpakProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     _insertRelease(document, release);
 
     String newContent = document.toXmlString();
-    flatpakFile.writeAsStringSync(newContent);
-    cmd.success('Done.');
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would add the following release to "${config.flatpakPath}" :\n${release.toXmlString(pretty: true)}');
+    } else {
+      flatpakFile.writeAsStringSync(newContent);
+      cmd.success('Done.');
+    }
 
     return ReleaseProcessResultSuccess(
       value: FlatpakUpdated(

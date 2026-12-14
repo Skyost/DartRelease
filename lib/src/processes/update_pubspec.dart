@@ -22,10 +22,18 @@ class UpdatePubspecProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     }
     YamlEditor editor = YamlEditor(pubspecContent.rawContent);
     editor.update(['version'], newVersion.version.toString());
+    String newContent = editor.toString();
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would write version "${newVersion.version}" to "pubspec.yaml" and run `dart pub get`.');
+      return ReleaseProcessResultSuccess(
+        value: PubspecUpdated(
+          newContent: newContent,
+        ),
+      );
+    }
     cmd.info('Writing version to "pubspec.yaml" and running `dart pub get`...');
 
     File pubspecFile = File('./pubspec.yaml');
-    String newContent = editor.toString();
     pubspecFile.writeAsStringSync(newContent);
     ProcessResult result = await cmd.run(
       executable: 'dart',

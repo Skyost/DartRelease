@@ -76,6 +76,14 @@ $previousEntries''';
         changeLogContent = changeLogContent.replaceAll('\n', '\r\n');
       }
     }
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would write the following entry to "CHANGELOG.md" :\n$markdownEntryHeader\n$markdownEntryContent');
+      return ReleaseProcessResultSuccess(
+        value: MarkdownEntryContent(
+          content: markdownEntryContent,
+        ),
+      );
+    }
     cmd.info('Writing changelog content...');
     changeLogFile.writeAsStringSync(changeLogContent);
     cmd.success('Done.');

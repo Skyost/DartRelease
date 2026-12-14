@@ -27,12 +27,17 @@ class UpdateSnapcraftProcess with ReleaseProcess, PubspecDependantReleaseProcess
       return const ReleaseProcessResultCancelled();
     }
 
-    cmd.info('Writing version to "${config.snapcraftPath}"...');
+    String version = newVersion.version.buildName(includePreRelease: true);
     YamlEditor editor = YamlEditor(snapcraftFile.readAsStringSync());
-    editor.update(['version'], newVersion.version.buildName(includePreRelease: true));
+    editor.update(['version'], version);
     String newContent = editor.toString();
-    snapcraftFile.writeAsStringSync(newContent);
-    cmd.success('Done.');
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would write version "$version" to "${config.snapcraftPath}".');
+    } else {
+      cmd.info('Writing version to "${config.snapcraftPath}"...');
+      snapcraftFile.writeAsStringSync(newContent);
+      cmd.success('Done.');
+    }
 
     return ReleaseProcessResultSuccess(
       value: SnapcraftUpdated(

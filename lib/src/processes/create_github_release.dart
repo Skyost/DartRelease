@@ -45,6 +45,19 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
 
     Git git = Git(cmd: cmd);
     String? token = await _readGithubToken(cmd);
+    String tagName = newVersion.version.buildTagName(prefix: readGitConfig(pubspecContent).tagPrefix);
+    if (readOptions(previousValues).dryRun) {
+      if (token == null) {
+        cmd.warning('Cannot find any Github token, the Github release would fail.');
+      }
+      cmd.dryRun('Would create the "$tagName" Github ${newVersion.version.isPreRelease ? 'pre-release' : 'release'} on "$repository".');
+      return ReleaseProcessResultSuccess(
+        value: GithubReleaseCreated(
+          tagName: tagName,
+          fetchResult: false,
+        ),
+      );
+    }
     if (token == null) {
       return ReleaseProcessResultError(
         error: 'Cannot find any Github token. Please put a GITHUB_PAT in your .env file, set the GITHUB_PAT (or GITHUB_TOKEN) environment variable, or log in using the Github CLI.',
@@ -53,7 +66,6 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
     }
 
     String? commitHash = await git.findCurrentCommitHash();
-    String tagName = newVersion.version.buildTagName(prefix: readGitConfig(pubspecContent).tagPrefix);
     cmd.info('Creating a release on Github...');
     http.Response response = await http.post(
       Uri(

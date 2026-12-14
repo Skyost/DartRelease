@@ -20,6 +20,11 @@ Future<void> main(List<String> args) async {
     valueHelp: 'ids',
   );
   parser.addFlag(
+    'dry-run',
+    help: 'Only displays what would be done, without modifying anything.',
+    negatable: false,
+  );
+  parser.addFlag(
     'yes',
     abbr: 'y',
     help: 'Answers "yes" to every question and accepts the default values (non-interactive mode).',
@@ -63,6 +68,7 @@ Future<void> main(List<String> args) async {
     processes = wantedProcesses == null ? ReleaseProcess.allProcesses : ReleaseProcess.parseIds(wantedProcesses);
     String? version = results.option('version');
     options = ReleaseOptions(
+      dryRun: results.flag('dry-run'),
       assumeYes: results.flag('yes'),
       version: version == null ? null : _parseVersion(version),
       ignoredScopes: results.option('ignore-scopes')?.parseCommaSeparatedList(),

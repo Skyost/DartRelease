@@ -29,6 +29,20 @@ class CreateTagProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     if (!createTag) {
       return const ReleaseProcessResultCancelled();
     }
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would create the "$tagName" tag.');
+      bool push = commitPushResult!.pushed && cmd.askQuestion('Do you want to push the tag ?');
+      if (push) {
+        cmd.dryRun('Would push the "$tagName" tag to "${gitConfig.remoteName}".');
+      }
+      return ReleaseProcessResultSuccess(
+        value: TagCreated(
+          version: newVersion.version,
+          name: tagName,
+          pushed: push,
+        ),
+      );
+    }
     cmd.info('Creating a tag...');
     Git git = Git(cmd: cmd);
     bool tagResult = await git.tag(tagName, message: 'v${newVersion.version.buildName(includePreRelease: true)}');

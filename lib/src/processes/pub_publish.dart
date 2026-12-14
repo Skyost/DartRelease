@@ -24,6 +24,12 @@ class PubPublishProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return const ReleaseProcessResultCancelled();
     }
 
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would run `dart pub publish`.');
+      return const ReleaseProcessResultSuccess(
+        value: PubPublished(),
+      );
+    }
     cmd.info('Publishing...');
     ProcessResult result = await cmd.run(
       executable: 'dart',
