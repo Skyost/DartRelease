@@ -12,23 +12,8 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
   @override
   ReleaseProcessResult runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) {
     _AskIgnoredScopesAndTypesProcessConfig config = _readConfig(pubspecContent);
-    List<String> scopes = config.defaultIgnoredScopes;
-    cmd.prompt('Enter a comma separated list of scopes to ignore (default is "${scopes.join(', ')}") or "Y" to continue. ');
-    String input = cmd.readLine()?.toUpperCase() ?? 'Y';
-    if (input != 'Y') {
-      scopes = [
-        for (String scope in input.split(',')) scope.trim(),
-      ];
-    }
-
-    List<String> types = config.defaultIgnoredTypes;
-    cmd.prompt('Enter a comma separated list of types to ignore (default is "${types.join(', ')}") or "Y" to continue. ');
-    input = cmd.readLine()?.toUpperCase() ?? 'Y';
-    if (input != 'Y') {
-      types = [
-        for (String type in input.split(',')) type.trim(),
-      ];
-    }
+    List<String> scopes = _askList(cmd, 'scopes', config.defaultIgnoredScopes);
+    List<String> types = _askList(cmd, 'types', config.defaultIgnoredTypes);
 
     List<String> hashes = [];
     bool hideCommits = cmd.askQuestion('Do you want to ignore some other specific commits ?');
@@ -53,17 +38,7 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
       cmd.info('Please enter a comma separated list of hashes to hide.');
       String? input = cmd.readLine();
       if (input != null) {
-        hashes = input
-            .split(',')
-            .map((hash) {
-              String trimmed = hash.trim();
-              if (trimmed.startsWith('#')) {
-                return trimmed.substring(1);
-              }
-              return trimmed;
-            })
-            .where((hash) => hash.isNotEmpty)
-            .toList();
+        hashes = parseCommaSeparatedHashes(input);
         if (hashes.isNotEmpty) {
           cmd.info('${hashes.length} ${hashes.length > 1 ? 'commits' : 'commit'} will be hidden.');
         }
@@ -79,9 +54,36 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
     );
   }
 
+  /// Asks the user for a comma separated list of [what] to ignore.
+  ///
+  /// An empty answer (or "Y") keeps the [defaultValue], "none" clears it.
+  /// Otherwise, the answer replaces the [defaultValue], keeping its case.
+  List<String> _askList(Cmd cmd, String what, List<String> defaultValue) {
+    cmd.prompt('Enter a comma separated list of $what to ignore (default is "${defaultValue.join(', ')}"), "none" to ignore nothing or "Y" to continue. ');
+    String? input = cmd.readLine();
+    if (input == null || input.isEmpty || input.toUpperCase() == 'Y') {
+      return defaultValue;
+    }
+    if (input.toLowerCase() == 'none') {
+      return [];
+    }
+    return parseCommaSeparatedList(input);
+  }
+
   /// Reads the process configuration from the pubspec.yaml file.
   _AskIgnoredScopesAndTypesProcessConfig _readConfig(PubspecContent pubspecContent) => _AskIgnoredScopesAndTypesProcessConfig.fromYaml(readConfig(pubspecContent));
 }
+
+/// Parses a comma separated list, trimming and removing empty values.
+List<String> parseCommaSeparatedList(String input) => [
+  for (String value in input.split(','))
+    if (value.trim().isNotEmpty) value.trim(),
+];
+
+/// Parses a comma separated list of commit hashes, removing the optional leading `#`.
+List<String> parseCommaSeparatedHashes(String input) => [
+  for (String hash in parseCommaSeparatedList(input)) hash.startsWith('#') ? hash.substring(1) : hash,
+];
 
 /// Holds the process configuration fields.
 class _AskIgnoredScopesAndTypesProcessConfig {

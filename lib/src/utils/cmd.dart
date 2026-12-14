@@ -62,14 +62,28 @@ class Cmd {
   String? readLine() => stdin.readLineSync(encoding: utf8)?.trim();
 
   /// Asks a Y/N question.
-  bool askQuestion(String question) {
-    prompt('$question (Y/N) ');
-    String input = readLine()?.toUpperCase() ?? 'Y';
-    while (input != 'Y' && input != 'YES' && input != 'N' && input != 'NO') {
+  ///
+  /// An empty answer selects [defaultAnswer]. When [stdin] is closed (eg. in a
+  /// non-interactive environment), the answer is always "no", so that nothing
+  /// is done without an explicit consent.
+  bool askQuestion(String question, {bool defaultAnswer = true}) {
+    String choices = defaultAnswer ? '(Y/n)' : '(y/N)';
+    while (true) {
+      prompt('$question $choices ');
+      String? input = readLine()?.toUpperCase();
+      if (input == null) {
+        stdout.writeln();
+        return false;
+      }
+      switch (input) {
+        case '':
+          return defaultAnswer;
+        case 'Y' || 'YES':
+          return true;
+        case 'N' || 'NO':
+          return false;
+      }
       error('I have some trouble understanding your answer.');
-      prompt('$question (Y/N) ');
-      input = readLine()?.toUpperCase() ?? 'Y';
     }
-    return input == 'Y' || input == 'YES';
   }
 }

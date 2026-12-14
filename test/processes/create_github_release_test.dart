@@ -72,7 +72,7 @@ class _GithubCmd extends Cmd {
   _GithubCmd() : super(verbose: false);
 
   @override
-  bool askQuestion(String question) => true;
+  bool askQuestion(String question, {bool defaultAnswer = true}) => true;
 
   @override
   Future<ProcessResult> run({required String executable, List<String> arguments = const []}) async {
@@ -87,5 +87,5 @@ class _FailingQuestionCmd extends Cmd {
   const _FailingQuestionCmd() : super(verbose: false);
 
   @override
-  bool askQuestion(String question) => throw StateError('Unexpected question: $question');
+  bool askQuestion(String question, {bool defaultAnswer = true}) => throw StateError('Unexpected question: $question');
 }

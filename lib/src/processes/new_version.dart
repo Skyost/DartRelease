@@ -19,13 +19,21 @@ class NewVersionProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return const ReleaseProcessResultCancelled();
     }
     Version newVersion = changeLogEntry.bumpVersion(pubspecContent.version);
-    cmd.prompt('Proposed new version is "$newVersion", enter "Y" to continue or type a new version proposal. Type "N" to cancel. ');
-    String input = cmd.readLine()?.toUpperCase() ?? 'N';
-    if (input == 'N') {
-      return const ReleaseProcessResultCancelled(stop: true);
-    }
-    if (input != 'Y') {
-      newVersion = Version.parse(input);
+    while (true) {
+      cmd.prompt('Proposed new version is "$newVersion", enter "Y" to continue or type a new version proposal. Type "N" to cancel. ');
+      String? input = cmd.readLine();
+      if (input == null || input.toUpperCase() == 'N') {
+        return const ReleaseProcessResultCancelled(stop: true);
+      }
+      if (input.isEmpty || input.toUpperCase() == 'Y') {
+        break;
+      }
+      try {
+        newVersion = Version.parse(input);
+        break;
+      } on FormatException {
+        cmd.error('"$input" is not a valid version.');
+      }
     }
     return ReleaseProcessResultSuccess(
       value: NewVersion(
