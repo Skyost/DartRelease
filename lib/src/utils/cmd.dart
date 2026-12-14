@@ -6,9 +6,13 @@ class Cmd {
   /// Whether to print verbose output.
   final bool verbose;
 
+  /// Whether to answer "yes" to every question, without asking the user.
+  final bool assumeYes;
+
   /// Creates a new command line utility instance.
   const Cmd({
     required this.verbose,
+    this.assumeYes = false,
   });
 
   /// Writes a progress or informational message in cyan.
@@ -64,10 +68,15 @@ class Cmd {
 
   /// Asks a Y/N question.
   ///
-  /// An empty answer selects [defaultAnswer]. When [stdin] is closed (eg. in a
+  /// If [assumeYes] is `true`, the answer is always "yes".
+  /// Otherwise, an empty answer selects [defaultAnswer]. When [stdin] is closed (eg. in a
   /// non-interactive environment), the answer is always "no", so that nothing
   /// is done without an explicit consent.
   bool askQuestion(String question, {bool defaultAnswer = true}) {
+    if (assumeYes) {
+      info('$question Yes.');
+      return true;
+    }
     String choices = defaultAnswer ? '(Y/n)' : '(y/N)';
     while (true) {
       prompt('$question $choices ');

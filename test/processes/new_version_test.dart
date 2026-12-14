@@ -26,6 +26,26 @@ void main() {
     expect(version(await run(['not a version', '1.1.0'])), Version.parse('1.1.0'));
   });
 
+  test('uses the version given in the options, without asking', () async {
+    final ReleaseProcessResult result = await const NewVersionProcess().run(ScriptedCmd(), [
+      ReleaseOptions(version: Version.parse('3.0.0')),
+      PubspecContent.fromYaml({'version': '1.0.0'}, ''),
+      ChangeLogEntry.parseGitLog('abcdef0 fix: Fix something.'),
+    ]);
+    expect(version(result), Version.parse('3.0.0'));
+  });
+
+  test('accepts the proposed version without asking in non-interactive mode', () async {
+    final ScriptedCmd cmd = ScriptedCmd();
+    final ReleaseProcessResult result = await const NewVersionProcess().run(cmd, [
+      const ReleaseOptions(assumeYes: true),
+      PubspecContent.fromYaml({'version': '1.0.0'}, ''),
+      ChangeLogEntry.parseGitLog('abcdef0 fix: Fix something.'),
+    ]);
+    expect(version(result), Version.parse('1.0.1'));
+    expect(cmd.prompts, isEmpty);
+  });
+
   test('stops the release on "N" or a closed stdin', () async {
     for (final List<String?> answers in [
       ['n'],

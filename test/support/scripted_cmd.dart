@@ -26,6 +26,7 @@ class ScriptedCmd extends Cmd {
     List<String?> answers = const [],
     this.onRun,
     super.verbose = false,
+    super.assumeYes = false,
   }) : answers = List.of(answers);
 
   @override

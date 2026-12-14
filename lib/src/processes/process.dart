@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 import 'package:release/src/processes/processes.dart';
 import 'package:release/src/release.dart';
+import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
 
 /// A process that can be run by the [Release] utility.
@@ -33,6 +34,10 @@ mixin ReleaseProcess {
   /// Finds the first success value in the list.
   @protected
   T? findValue<T extends ReleaseProcessResultValue>(List<ReleaseProcessResultValue> previousValues) => previousValues.whereType<T>().firstOrNull;
+
+  /// Reads the release options.
+  @protected
+  ReleaseOptions readOptions(List<ReleaseProcessResultValue> previousValues) => findValue<ReleaseOptions>(previousValues) ?? const ReleaseOptions();
 
   /// Finds a [ReleaseProcess] by its id.
   static ReleaseProcess? fromId(String id) {

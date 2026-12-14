@@ -1,4 +1,5 @@
 import 'package:release/src/processes/processes.dart';
+import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
 import 'package:release/src/utils/string.dart';
 
@@ -13,11 +14,12 @@ class AskIgnoredScopesTypesHashesProcess with ReleaseProcess, PubspecDependantRe
   @override
   ReleaseProcessResult runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) {
     _AskIgnoredScopesAndTypesProcessConfig config = _readConfig(pubspecContent);
-    List<String> scopes = _askList(cmd, 'scopes', config.defaultIgnoredScopes);
-    List<String> types = _askList(cmd, 'types', config.defaultIgnoredTypes);
+    ReleaseOptions options = readOptions(previousValues);
+    List<String> scopes = options.ignoredScopes ?? (options.assumeYes ? config.defaultIgnoredScopes : _askList(cmd, 'scopes', config.defaultIgnoredScopes));
+    List<String> types = options.ignoredTypes ?? (options.assumeYes ? config.defaultIgnoredTypes : _askList(cmd, 'types', config.defaultIgnoredTypes));
 
-    List<String> hashes = [];
-    bool hideCommits = cmd.askQuestion('Do you want to ignore some other specific commits ?');
+    List<String> hashes = options.ignoredHashes ?? [];
+    bool hideCommits = options.ignoredHashes == null && !options.assumeYes && cmd.askQuestion('Do you want to ignore some other specific commits ?', defaultAnswer: false);
     if (hideCommits) {
       ChangeLogEntry? changeLogEntry = findValue<ChangeLogEntry>(previousValues)?.filter(
         ignoredScopes: scopes,

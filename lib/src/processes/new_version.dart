@@ -2,6 +2,7 @@ import 'package:pub_semver/pub_semver.dart';
 import 'package:release/src/processes/find_changes.dart';
 import 'package:release/src/processes/process.dart';
 import 'package:release/src/processes/read_pubspec.dart';
+import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
 
 /// A process that asks the user for a new version.
@@ -20,6 +21,16 @@ class NewVersionProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     }
     _NewVersionProcessConfig config = _readConfig(pubspecContent);
     Version newVersion = changeLogEntry.bumpVersion(pubspecContent.version, bumpMinorOnFeature: config.bumpMinorOnFeature);
+    ReleaseOptions options = readOptions(previousValues);
+    if (options.version != null || options.assumeYes) {
+      newVersion = options.version ?? newVersion;
+      cmd.info('New version is "$newVersion".');
+      return ReleaseProcessResultSuccess(
+        value: NewVersion(
+          version: newVersion,
+        ),
+      );
+    }
     while (true) {
       cmd.prompt('Proposed new version is "$newVersion", enter "Y" to continue or type a new version proposal. Type "N" to cancel. ');
       String? input = cmd.readLine();

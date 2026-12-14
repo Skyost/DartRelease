@@ -47,6 +47,32 @@ void main() {
     expect(value.types, isEmpty);
   });
 
+  test('uses the options without asking', () async {
+    final ScriptedCmd cmd = ScriptedCmd();
+    final result = await const AskIgnoredScopesTypesHashesProcess().run(cmd, [
+      const ReleaseOptions(ignoredScopes: ['cli'], ignoredTypes: [], ignoredHashes: ['abcdef0']),
+      pubspec(),
+    ]);
+    final IgnoredScopesTypesHashes value = (result as ReleaseProcessResultSuccess<IgnoredScopesTypesHashes>).value;
+    expect(value.scopes, ['cli']);
+    expect(value.types, isEmpty);
+    expect(value.hashes, ['abcdef0']);
+    expect(cmd.prompts, isEmpty);
+  });
+
+  test('uses the default values without asking in non-interactive mode', () async {
+    final ScriptedCmd cmd = ScriptedCmd();
+    final result = await const AskIgnoredScopesTypesHashesProcess().run(cmd, [
+      const ReleaseOptions(assumeYes: true),
+      pubspec(),
+    ]);
+    final IgnoredScopesTypesHashes value = (result as ReleaseProcessResultSuccess<IgnoredScopesTypesHashes>).value;
+    expect(value.scopes, ['docs']);
+    expect(value.types, ['test']);
+    expect(value.hashes, isEmpty);
+    expect(cmd.prompts, isEmpty);
+  });
+
   test('reads the hashes to ignore', () async {
     final value = await run(['', '', 'y', '#abcdef0, abcdef1,']);
     expect(value.hashes, ['abcdef0', 'abcdef1']);

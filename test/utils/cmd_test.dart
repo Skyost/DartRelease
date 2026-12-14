@@ -24,6 +24,12 @@ void main() {
       expect(cmd.prompts, hasLength(2));
     });
 
+    test('answers yes without asking in non-interactive mode', () {
+      final ScriptedCmd cmd = ScriptedCmd(assumeYes: true);
+      expect(cmd.askQuestion('Question ?', defaultAnswer: false), isTrue);
+      expect(cmd.prompts, isEmpty);
+    });
+
     test('answers no when stdin is closed', () {
       expect(ScriptedCmd().askQuestion('Question ?'), isFalse);
     });

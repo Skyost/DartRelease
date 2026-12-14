@@ -9,5 +9,7 @@ library;
 
 export 'src/processes/processes.dart';
 export 'src/release.dart';
+export 'src/release_options.dart';
 export 'src/utils/cmd.dart';
 export 'src/utils/git.dart' show GitConfig;
+export 'src/utils/string.dart';

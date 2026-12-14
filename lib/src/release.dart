@@ -1,4 +1,5 @@
 import 'package:release/src/processes/process.dart';
+import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
 
 /// The `release` utility main class.
@@ -9,6 +10,9 @@ class Release {
   /// The processes to run.
   final List<ReleaseProcess> processes;
 
+  /// The release options.
+  final ReleaseOptions options;
+
   /// Called when a process result is received.
   final void Function(ReleaseProcess process, ReleaseProcessResult result)? onResult;
 
@@ -16,14 +20,18 @@ class Release {
   const Release({
     this.verbose = false,
     this.processes = ReleaseProcess.allProcesses,
+    this.options = const ReleaseOptions(),
     this.onResult,
   });
 
   /// Runs the release process.
   /// Returns `false` if a process has failed.
   Future<bool> release() async {
-    Cmd cmd = Cmd(verbose: verbose);
-    List<ReleaseProcessResultValue> results = [];
+    Cmd cmd = Cmd(verbose: verbose, assumeYes: options.assumeYes);
+    if (options.dryRun) {
+      cmd.warning('Dry run : nothing will be modified.');
+    }
+    List<ReleaseProcessResultValue> results = [options];
     bool success = true;
     for (ReleaseProcess process in processes) {
       ReleaseProcessResult result;

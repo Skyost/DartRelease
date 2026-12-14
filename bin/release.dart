@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:pub_semver/pub_semver.dart';
 import 'package:release/release.dart';
 
 /// This utility :
@@ -19,6 +20,28 @@ Future<void> main(List<String> args) async {
     valueHelp: 'ids',
   );
   parser.addFlag(
+    'yes',
+    abbr: 'y',
+    help: 'Answers "yes" to every question and accepts the default values (non-interactive mode).',
+    negatable: false,
+  );
+  parser.addOption(
+    'version',
+    help: 'The new version. If not specified, a version is proposed based on the changes.',
+  );
+  parser.addOption(
+    'ignore-scopes',
+    help: 'Comma separated list of commit scopes to ignore in the changelog. If not specified, they are asked (or read from the configuration).',
+  );
+  parser.addOption(
+    'ignore-types',
+    help: 'Comma separated list of commit types to ignore in the changelog. If not specified, they are asked (or read from the configuration).',
+  );
+  parser.addOption(
+    'ignore-hashes',
+    help: 'Comma separated list of commit hashes to ignore in the changelog.',
+  );
+  parser.addFlag(
     'verbose',
     abbr: 'v',
     help: 'Shows more detailed logs.',
@@ -33,10 +56,19 @@ Future<void> main(List<String> args) async {
   Cmd cmd = const Cmd(verbose: false);
   ArgResults results;
   List<ReleaseProcess> processes;
+  ReleaseOptions options;
   try {
     results = parser.parse(args);
     String? wantedProcesses = results.option('processes');
     processes = wantedProcesses == null ? ReleaseProcess.allProcesses : ReleaseProcess.parseIds(wantedProcesses);
+    String? version = results.option('version');
+    options = ReleaseOptions(
+      assumeYes: results.flag('yes'),
+      version: version == null ? null : _parseVersion(version),
+      ignoredScopes: results.option('ignore-scopes')?.parseCommaSeparatedList(),
+      ignoredTypes: results.option('ignore-types')?.parseCommaSeparatedList(),
+      ignoredHashes: results.option('ignore-hashes')?.parseCommaSeparatedHashes(),
+    );
   } on FormatException catch (ex) {
     _printUsageError(cmd, ex.message, parser);
     return;
@@ -54,6 +86,7 @@ Future<void> main(List<String> args) async {
   Release release = Release(
     verbose: verbose,
     processes: processes,
+    options: options,
     onResult: (process, result) {
       if (result is ReleaseProcessResultError) {
         cmd.error('An error occurred during the execution of the "${process.id}" process.');
@@ -74,4 +107,13 @@ void _printUsageError(Cmd cmd, Object? message, ArgParser parser) {
   cmd.error(message);
   stderr.writeln(parser.usage);
   exitCode = 64;
+}
+
+/// Parses the given [version], throwing a [FormatException] with an explicit message if it is invalid.
+Version _parseVersion(String version) {
+  try {
+    return Version.parse(version);
+  } on FormatException {
+    throw FormatException('Invalid version : "$version".');
+  }
 }
