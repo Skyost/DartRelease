@@ -39,14 +39,15 @@ class UpdatePubspecProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     Map<String, String?> originalContents = {
       for (File file in [pubspecFile, pubspecLockFile]) file.path: file.existsSync() ? file.readAsStringSync() : null,
     };
-    pubspecFile.writeAsStringSync(newContent);
-    ProcessResult result = await cmd.run(
-      executable: 'dart',
-      arguments: ['pub', 'get'],
-    );
-    if (result.exitCode != 0) {
+    try {
+      pubspecFile.writeAsStringSync(newContent);
+      final result = await cmd.run(executable: 'dart', arguments: ['pub', 'get']);
+      if (result.exitCode != 0) {
+        throw ProcessException('dart', ['pub', 'get'], result.stderr.toString().trim(), result.exitCode);
+      }
+    } catch (error, stackTrace) {
       restoreFiles(originalContents);
-      return ReleaseProcessResultError(error: '`dart pub get` failed.');
+      return ReleaseProcessResultError(error: '`dart pub get` failed. $error', stackTrace: stackTrace);
     }
     cmd.success('Done.');
     return ReleaseProcessResultSuccess(

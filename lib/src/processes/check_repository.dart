@@ -16,7 +16,7 @@ class CheckRepositoryProcess with ReleaseProcess, PubspecDependantReleaseProcess
   @override
   Future<ReleaseProcessResult> runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) async {
     _CheckRepositoryProcessConfig config = _readConfig(pubspecContent);
-    if (!config.hasEnabledChecks) {
+    if (!config.cleanWorkingTree && !config.branch && !config.upToDate) {
       return const ReleaseProcessResultCancelled();
     }
 
@@ -43,6 +43,8 @@ class CheckRepositoryProcess with ReleaseProcess, PubspecDependantReleaseProcess
       String? branch = gitConfig.branch ?? currentBranch;
       if (branch == null) {
         cmd.warning('Cannot determine the current branch, skipping the up to date check.');
+      } else if (readOptions(previousValues).dryRun) {
+        cmd.dryRun('Would fetch "$branch" from "${gitConfig.remoteName}" and check for missing commits.');
       } else if (!await git.fetch([gitConfig.remoteName, branch])) {
         cmd.warning('Cannot fetch "$branch" from "${gitConfig.remoteName}", skipping the up to date check.');
       } else {
@@ -50,20 +52,6 @@ class CheckRepositoryProcess with ReleaseProcess, PubspecDependantReleaseProcess
         if (missingCommits != null && missingCommits > 0) {
           errors.add('The current branch is $missingCommits ${missingCommits == 1 ? 'commit' : 'commits'} behind "${gitConfig.remoteName}/$branch". Please pull the changes first.');
         }
-      }
-    }
-
-    if (config.pubPublishDryRun && pubspecContent.publishTo != 'none') {
-      ProcessResult result = await cmd.run(
-        executable: 'dart',
-        arguments: ['pub', 'publish', '--dry-run'],
-      );
-      // Exit code 65 means that there are some warnings, but that the package can still be published.
-      if (result.exitCode == 65) {
-        cmd.warning('`dart pub publish --dry-run` has reported some warnings :');
-        cmd.warning(_readOutput(result));
-      } else if (result.exitCode != 0) {
-        errors.add('`dart pub publish --dry-run` has failed :\n${_readOutput(result)}');
       }
     }
 
@@ -76,13 +64,6 @@ class CheckRepositoryProcess with ReleaseProcess, PubspecDependantReleaseProcess
     return const ReleaseProcessResultSuccess(
       value: RepositoryChecked(),
     );
-  }
-
-  /// Reads the output of `dart pub publish --dry-run`, keeping only the validation part (if any).
-  String _readOutput(ProcessResult result) {
-    String output = [result.stdout.toString().trim(), result.stderr.toString().trim()].where((output) => output.isNotEmpty).join('\n');
-    int validationIndex = output.indexOf('Package validation found');
-    return validationIndex == -1 ? output : output.substring(validationIndex);
   }
 
   /// Reads the process configuration from the pubspec.yaml file.
@@ -152,13 +133,57 @@ class _CheckRepositoryProcessConfig {
       pubPublishDryRun: checks['pubPublishDryRun'] ?? true,
     );
   }
-
-  /// Whether at least one check is enabled.
-  bool get hasEnabledChecks => cleanWorkingTree || branch || upToDate || pubPublishDryRun;
 }
 
 /// The result of the [CheckRepositoryProcess].
 class RepositoryChecked with ReleaseProcessResultValue {
   /// Creates a new [RepositoryChecked] instance.
   const RepositoryChecked();
+}
+
+/// Checks the prepared package after the local edits and before the Git commit.
+class CheckPackageProcess with ReleaseProcess, PubspecDependantReleaseProcess {
+  const CheckPackageProcess();
+
+  @override
+  String get id => 'check-package';
+
+  @override
+  Future<ReleaseProcessResult> runWithPubspec(Cmd cmd, List<ReleaseProcessResultValue> previousValues, PubspecContent pubspecContent) async {
+    final config = _CheckRepositoryProcessConfig.fromYaml(readConfig(pubspecContent));
+    if (!config.pubPublishDryRun || pubspecContent.publishTo == 'none') {
+      return const ReleaseProcessResultCancelled();
+    }
+    // Pub resolves dependencies even during a dry run and may rewrite pubspec.lock.
+    if (readOptions(previousValues).dryRun) {
+      cmd.dryRun('Would validate the prepared package with `dart pub publish --dry-run --ignore-warnings`.');
+      return const ReleaseProcessResultCancelled();
+    }
+    cmd.info('Checking the prepared package...');
+    final result = await cmd.run(
+      executable: 'dart',
+      arguments: ['pub', 'publish', '--dry-run', '--ignore-warnings'],
+    );
+    final output = _readOutput(result);
+    if (result.exitCode != 0) {
+      return ReleaseProcessResultError(error: '`dart pub publish --dry-run` failed (${result.exitCode}).\n$output');
+    }
+    if (output.startsWith('Package validation found')) {
+      cmd.warning(output);
+    }
+    cmd.success('Done.');
+    return const ReleaseProcessResultSuccess(value: PackageChecked());
+  }
+
+  /// Reads the output of `dart pub publish --dry-run`, keeping only the validation part (if any).
+  String _readOutput(ProcessResult result) {
+    String output = [result.stdout.toString().trim(), result.stderr.toString().trim()].where((output) => output.isNotEmpty).join('\n');
+    int validationIndex = output.indexOf('Package validation found');
+    return validationIndex == -1 ? output : output.substring(validationIndex);
+  }
+}
+
+/// The prepared package passed pub's publish validation.
+class PackageChecked with ReleaseProcessResultValue {
+  const PackageChecked();
 }

@@ -19,6 +19,7 @@ mixin ReleaseProcess {
     UpdatePubspecProcess(),
     UpdateFlatpakProcess(),
     UpdateSnapcraftProcess(),
+    CheckPackageProcess(),
     CommitAndPushProcess(),
     CreateGithubReleaseProcess(),
     CreateTagProcess(),

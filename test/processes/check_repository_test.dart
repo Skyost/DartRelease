@@ -21,14 +21,12 @@ void main() {
     String currentBranch = 'main',
     int missingCommits = 0,
     int fetchExitCode = 0,
-    int dryRunExitCode = 0,
   }) => ScriptedCmd(
     onRun: (executable, arguments) => switch ([executable, ...arguments].join(' ')) {
       'git status --porcelain --untracked-files=no' => ProcessResult(0, 0, status, ''),
       'git rev-parse --abbrev-ref HEAD' => ProcessResult(0, 0, '$currentBranch\n', ''),
       String command when command.startsWith('git fetch') => ProcessResult(0, fetchExitCode, '', ''),
       String command when command.startsWith('git rev-list --count') => ProcessResult(0, 0, '$missingCommits\n', ''),
-      'dart pub publish --dry-run' => ProcessResult(0, dryRunExitCode, 'Package has 0 warnings.', ''),
       String command => throw StateError('Unexpected command : $command.'),
     },
   );
@@ -43,13 +41,12 @@ void main() {
       ['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
       ['git', 'fetch', 'origin', 'main'],
       ['git', 'rev-list', '--count', 'HEAD..origin/main'],
-      ['dart', 'pub', 'publish', '--dry-run'],
     ]);
   });
 
   test('reports every failed check at once', () async {
     final ReleaseProcessResult result = await const CheckRepositoryProcess().run(
-      repository(status: ' M pubspec.yaml\n', currentBranch: 'dev', missingCommits: 2, dryRunExitCode: 1),
+      repository(status: ' M pubspec.yaml\n', currentBranch: 'dev', missingCommits: 2),
       [pubspecContent(branch: 'main')],
     );
 
@@ -57,16 +54,14 @@ void main() {
     expect(error, contains('M pubspec.yaml'));
     expect(error, contains('The current branch is "dev"'));
     expect(error, contains('2 commits behind "origin/main"'));
-    expect(error, contains('`dart pub publish --dry-run` has failed'));
     expect(error, contains('`checks`'));
   });
 
-  test('only warns about pub.dev warnings and fetch failures', () async {
-    final ScriptedCmd cmd = repository(dryRunExitCode: 65, fetchExitCode: 1);
+  test('warns about fetch failures', () async {
+    final ScriptedCmd cmd = repository(fetchExitCode: 1);
     final ReleaseProcessResult result = await const CheckRepositoryProcess().run(cmd, [pubspecContent()]);
 
     expect(result, isA<ReleaseProcessResultSuccess<RepositoryChecked>>());
-    expect(cmd.messages, contains(contains('some warnings')));
     expect(cmd.messages, contains(contains('skipping the up to date check')));
   });
 
@@ -77,6 +72,49 @@ void main() {
     expect(result, isA<ReleaseProcessResultSuccess<RepositoryChecked>>());
     expect(cmd.commands, contains(equals(['git', 'fetch', 'origin', 'dev'])));
     expect(cmd.commands, isNot(contains(equals(['dart', 'pub', 'publish', '--dry-run']))));
+  });
+
+  test('a preview does not fetch or run pub', () async {
+    final cmd = repository();
+    final values = [pubspecContent(), const ReleaseOptions(dryRun: true)];
+    await const CheckRepositoryProcess().run(cmd, values);
+    await const CheckPackageProcess().run(cmd, values);
+    expect(cmd.commands, [
+      ['git', 'status', '--porcelain', '--untracked-files=no'],
+      ['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
+    ]);
+    expect(cmd.messages, contains(contains('Would validate')));
+  });
+
+  test('checks the prepared files before the commit', () {
+    final ids = ReleaseProcess.allProcesses.map((process) => process.id).toList();
+    expect(ids, containsAllInOrder(['update-pubspec', 'update-flatpak', 'update-snapcraft', 'check-package', 'commit-and-push']));
+  });
+
+  for (final code in [0, 65, 66]) {
+    test('validates with warnings allowed and respects pub exit code $code', () async {
+      final cmd = ScriptedCmd(onRun: (_, _) => ProcessResult(0, code, 'Package validation found a diagnostic.', ''));
+      final result = await const CheckPackageProcess().run(cmd, [pubspecContent()]);
+      expect(cmd.commands.single, ['dart', 'pub', 'publish', '--dry-run', '--ignore-warnings']);
+      if (code == 0) {
+        expect(result, isA<ReleaseProcessResultSuccess<PackageChecked>>());
+        expect(cmd.messages, contains(contains('diagnostic')));
+      } else {
+        expect((result as ReleaseProcessResultError).error, contains('diagnostic'));
+      }
+    });
+  }
+
+  test('skips validation for private packages and disabled checks', () async {
+    final cmd = ScriptedCmd();
+    for (final content in [
+      pubspecContent(publishTo: 'none'),
+      pubspecContent(checks: false),
+      pubspecContent(checks: {'pubPublishDryRun': false}),
+    ]) {
+      expect(await const CheckPackageProcess().run(cmd, [content]), isA<ReleaseProcessResultCancelled>());
+    }
+    expect(cmd.commands, isEmpty);
   });
 
   test('can be disabled, all at once or one by one', () async {
