@@ -42,7 +42,7 @@ class FindChangesProcess with ReleaseProcess {
     cmd.info('Last tag is "$lastTag".');
     ProcessResult result = await cmd.run(
       executable: 'git',
-      arguments: ['log', '$lastTag..HEAD', '--oneline'],
+      arguments: ['log', '$lastTag..HEAD', '--format=${ChangeLogEntry.gitLogFormat}'],
     );
     if (result.exitCode != 0) {
       return ReleaseProcessResultError(error: 'Failed to read Git changes (${result.exitCode}): ${result.stderr}');
@@ -85,12 +85,20 @@ class ChangeLogEntry with ReleaseProcessResultValue {
   /// Creates a new changelog entry instance.
   ChangeLogEntry({this.isInitialRelease = false}) : _subEntries = SplayTreeMap(_compareTypes);
 
+  /// The separator between two commits in a git log using [gitLogFormat].
+  static const String _gitLogRecordSeparator = '\x1e';
+
+  /// The git log format, allowing to read the full commit messages (with their body and footers).
+  static const String gitLogFormat = '%h %B%x1e';
+
   /// Parses a git log and returns a changelog entry.
+  ///
+  /// The git log can either use the [gitLogFormat], or the `--oneline` format.
   static ChangeLogEntry parseGitLog(String gitLog, {bool isInitialRelease = false}) {
     ChangeLogEntry result = ChangeLogEntry(isInitialRelease: isInitialRelease);
-    List<String> lines = gitLog.split('\n');
-    for (String line in lines) {
-      ConventionalCommitWithHash? commit = ConventionalCommitWithHash.tryParse(line);
+    List<String> records = gitLog.contains(_gitLogRecordSeparator) ? gitLog.split(_gitLogRecordSeparator) : gitLog.split('\n');
+    for (String record in records) {
+      ConventionalCommitWithHash? commit = ConventionalCommitWithHash.tryParse(record.trim());
       if (commit?.type == null || commit?.description == null) {
         continue;
       }
@@ -122,10 +130,13 @@ class ChangeLogEntry with ReleaseProcessResultValue {
   static int _compareTypes(String a, String b) {
     int aIndex = orderedTypes.indexOf(a);
     int bIndex = orderedTypes.indexOf(b);
+    if (aIndex == -1 && bIndex == -1) {
+      return a.compareTo(b);
+    }
     if (aIndex == -1) {
-      if (bIndex == -1) {
-        return a.compareTo(b);
-      }
+      return 1;
+    }
+    if (bIndex == -1) {
       return -1;
     }
     return aIndex.compareTo(bIndex);
@@ -140,19 +151,46 @@ class ChangeLogEntry with ReleaseProcessResultValue {
   }
 
   /// Creates a new version, bumped from the current [version].
-  Version bumpVersion(Version version) {
-    int? buildNumber = int.tryParse(version.build.join());
-    bool hasBreakingChange = this.hasBreakingChange;
-    return Version(
-      isInitialRelease ? 0 : version.major,
-      isInitialRelease ? 1 : (hasBreakingChange ? (version.minor + 1) : version.minor),
-      isInitialRelease || hasBreakingChange ? 0 : (version.patch + 1),
-      build: buildNumber == null ? null : (buildNumber + 1).toString(),
-    );
+  ///
+  /// * The initial release is `0.1.0`.
+  /// * A breaking change bumps the major version (or the minor version, before `1.0.0`).
+  /// * If [bumpMinorOnFeature] is `true`, a feature bumps the minor version (only after `1.0.0`,
+  ///   as the minor version is reserved for breaking changes before).
+  /// * Otherwise, the patch version is bumped.
+  ///
+  /// In all cases, the build number is incremented, if any.
+  Version bumpVersion(Version version, {bool bumpMinorOnFeature = false}) {
+    String? build = _bumpBuild(version.build);
+    if (isInitialRelease) {
+      return Version(0, 1, 0, build: build);
+    }
+    if (hasBreakingChange) {
+      return version.major == 0 ? Version(0, version.minor + 1, 0, build: build) : Version(version.major + 1, 0, 0, build: build);
+    }
+    if (bumpMinorOnFeature && hasFeature && version.major > 0) {
+      return Version(version.major, version.minor + 1, 0, build: build);
+    }
+    return Version(version.major, version.minor, version.patch + 1, build: build);
+  }
+
+  /// Increments the last component of the [build], if it is a number.
+  static String? _bumpBuild(List<Object> build) {
+    if (build.isEmpty) {
+      return null;
+    }
+    List<Object> result = List.of(build);
+    Object last = result.last;
+    if (last is int) {
+      result[result.length - 1] = last + 1;
+    }
+    return result.join('.');
   }
 
   /// Returns the number of breaking changes.
-  int get breakingChangeCount => _subEntries.values.where((commits) => commits.any((commit) => commit.isBreakingChange)).length;
+  int get breakingChangeCount => _subEntries.values.fold(0, (count, commits) => count + commits.where((commit) => commit.isBreakingChange).length);
+
+  /// Whether this entry contains features.
+  bool get hasFeature => _subEntries.values.any((commits) => commits.any((commit) => commit.isFeature));
 
   /// Returns the number of changes.
   int get changeCount => _subEntries.values.fold(0, (previousValue, element) => previousValue + element.length);
@@ -172,13 +210,12 @@ class ChangeLogEntry with ReleaseProcessResultValue {
         continue;
       }
       for (ConventionalCommitWithHash entry in _subEntries[type]!) {
-        if (ignoredHashes.contains(entry.hash) || entry.scopes.firstWhere(ignoredScopes.contains, orElse: () => '').isNotEmpty) {
+        if (ignoredHashes.any(entry.matchesHash) || entry.scopes.any(ignoredScopes.contains)) {
           continue;
         }
         result._subEntries[type] ??= [];
         result._subEntries[type]!.add(entry);
       }
-      // result.subEntries[type]!.sort(_compareConventionalCommits);
     }
     return result;
   }
@@ -204,7 +241,10 @@ class ConventionalCommitWithHash {
     required this.hash,
   });
 
-  /// Tries to parse a git log line.
+  /// The minimum length of an abbreviated hash.
+  static const int _minimumHashLength = 4;
+
+  /// Tries to parse a git log line (or a git log record, containing the full commit message).
   ///
   /// Accepts abbreviated and full hashes without assuming a fixed length.
   static ConventionalCommitWithHash? tryParse(String gitLogLine) {
@@ -220,6 +260,15 @@ class ConventionalCommitWithHash {
       commit: commit,
       hash: hash.group(1)!,
     );
+  }
+
+  /// Whether this commit corresponds to the given [hash], which can be abbreviated (or longer than [this.hash]).
+  bool matchesHash(String hash) {
+    String lowerCaseHash = hash.toLowerCase();
+    if (lowerCaseHash == this.hash) {
+      return true;
+    }
+    return lowerCaseHash.length >= _minimumHashLength && (this.hash.startsWith(lowerCaseHash) || lowerCaseHash.startsWith(this.hash));
   }
 
   /// Maps to [commit.scopes].

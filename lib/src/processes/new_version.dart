@@ -18,7 +18,8 @@ class NewVersionProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     if (changeLogEntry == null) {
       return const ReleaseProcessResultCancelled();
     }
-    Version newVersion = changeLogEntry.bumpVersion(pubspecContent.version);
+    _NewVersionProcessConfig config = _readConfig(pubspecContent);
+    Version newVersion = changeLogEntry.bumpVersion(pubspecContent.version, bumpMinorOnFeature: config.bumpMinorOnFeature);
     while (true) {
       cmd.prompt('Proposed new version is "$newVersion", enter "Y" to continue or type a new version proposal. Type "N" to cancel. ');
       String? input = cmd.readLine();
@@ -39,6 +40,32 @@ class NewVersionProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       value: NewVersion(
         version: newVersion,
       ),
+    );
+  }
+
+  /// Reads the process configuration from the pubspec.yaml file.
+  _NewVersionProcessConfig _readConfig(PubspecContent pubspecContent) => _NewVersionProcessConfig.fromYaml(readConfig(pubspecContent));
+}
+
+/// Holds the process configuration fields.
+class _NewVersionProcessConfig {
+  /// Whether a feature should bump the minor version (only after `1.0.0`).
+  ///
+  /// Read from the `bumpMinorOnFeature` field in the `version` section of the `release` section
+  /// of the pubspec.yaml file.
+  /// Defaults to `false`.
+  final bool bumpMinorOnFeature;
+
+  /// Creates a new [_NewVersionProcessConfig] instance.
+  const _NewVersionProcessConfig({
+    required this.bumpMinorOnFeature,
+  });
+
+  /// Creates a [_NewVersionProcessConfig] from a YAML config.
+  factory _NewVersionProcessConfig.fromYaml(Map releaseConfig) {
+    Map version = releaseConfig['version'] ?? {};
+    return _NewVersionProcessConfig(
+      bumpMinorOnFeature: version['bumpMinorOnFeature'] ?? false,
     );
   }
 }

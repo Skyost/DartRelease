@@ -125,12 +125,71 @@ abcdef2 docs: update readme
       expect(entry.bumpVersion(Version.parse('0.0.1+4')).toString(), '0.1.0+5');
     });
 
-    test('bumps minor, resets patch, and increments build number for breaking changes', () {
+    test('bumps major, resets minor and patch, and increments build number for breaking changes', () {
       ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 feat!: replace release flow');
 
       Version version = entry.bumpVersion(Version.parse('1.2.3+4'));
 
-      expect(version.toString(), '1.3.0+5');
+      expect(version.toString(), '2.0.0+5');
+    });
+
+    test('bumps minor and resets patch for breaking changes before 1.0.0', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 feat!: replace release flow');
+
+      expect(entry.bumpVersion(Version.parse('0.2.3')).toString(), '0.3.0');
+    });
+
+    test('bumps minor on features only when configured, and only after 1.0.0', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 feat: add release command\nabcdef1 fix: fix something');
+
+      expect(entry.bumpVersion(Version.parse('1.2.3')).toString(), '1.2.4');
+      expect(entry.bumpVersion(Version.parse('1.2.3'), bumpMinorOnFeature: true).toString(), '1.3.0');
+      expect(entry.bumpVersion(Version.parse('0.2.3'), bumpMinorOnFeature: true).toString(), '0.2.4');
+      expect(ChangeLogEntry.parseGitLog('abcdef1 fix: fix something').bumpVersion(Version.parse('1.2.3'), bumpMinorOnFeature: true).toString(), '1.2.4');
+    });
+
+    test('only increments the last component of the build, if it is a number', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 fix: fix something');
+
+      expect(entry.bumpVersion(Version.parse('1.2.3+1.9')).toString(), '1.2.4+1.10');
+      expect(entry.bumpVersion(Version.parse('1.2.3+abc')).toString(), '1.2.4+abc');
+      expect(entry.bumpVersion(Version.parse('1.2.3')).toString(), '1.2.4');
+    });
+
+    test('reads full commit messages, including breaking change footers', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog(
+        'abcdef0 feat(cli): add release command\n\nSome body.\n\nBREAKING CHANGE: The old command has been removed.\n\x1e\n'
+        'abcdef1 fix: fix something\n\x1e\n'
+        'abcdef2 Merge branch \'dev\'\n\x1e\n',
+      );
+
+      expect(entry.changeCount, 2);
+      expect(entry['feat']?.single.isBreakingChange, isTrue);
+      expect(entry['feat']?.single.description, 'add release command');
+      expect(entry['feat']?.single.hash, 'abcdef0');
+      expect(entry['fix']?.single.isBreakingChange, isFalse);
+    });
+
+    test('counts breaking commits, not types', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 feat!: first\nabcdef1 feat!: second\nabcdef2 fix: third');
+
+      expect(entry.breakingChangeCount, 2);
+      expect(entry.changeCount, 3);
+    });
+
+    test('orders the known types first, then the unknown ones alphabetically', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 perf: a\nabcdef1 fix: b\nabcdef2 build: c\nabcdef3 feat: d\nabcdef4 ci: e');
+
+      expect(entry.types, ['feat', 'fix', 'ci', 'build', 'perf']);
+    });
+
+    test('ignores commits using abbreviated or full hashes', () {
+      ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 feat: first\n0123456 fix: second\nfedcba9 fix: third');
+
+      ChangeLogEntry filtered = entry.filter(ignoredHashes: ['ABCD', '0123456789abcdef', 'fed']);
+
+      expect(filtered.changeCount, 1);
+      expect(filtered['fix']?.single.description, 'third');
     });
   });
 }
@@ -158,7 +217,7 @@ class _InitialReleaseCmd extends Cmd {
       return ProcessResult(0, 0, '', '');
     }
     expect(arguments.first, 'log');
-    expect(arguments, tagExists ? ['log', '0.0.0..HEAD', '--oneline'] : ['log', '--oneline', '--reverse']);
+    expect(arguments, tagExists ? ['log', '0.0.0..HEAD', '--format=${ChangeLogEntry.gitLogFormat}'] : ['log', '--oneline', '--reverse']);
     return ProcessResult(0, 0, 'abcdef0 chore: Initial commit.\n', '');
   }
 }
@@ -183,7 +242,7 @@ class _GitLogCmd extends Cmd {
     if (arguments.first == 'describe') {
       return ProcessResult(0, 0, '0.0.16\n', '');
     }
-    expect(arguments, ['log', '0.0.16..HEAD', '--oneline']);
+    expect(arguments, ['log', '0.0.16..HEAD', '--format=${ChangeLogEntry.gitLogFormat}']);
     return ProcessResult(0, exitCode, output, errorOutput);
   }
 }
