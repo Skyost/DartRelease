@@ -52,6 +52,19 @@ abcdef2 test: add coverage
     );
 
     test(
+      'keeps the prerelease suffix but omits build metadata from the title',
+      () => runInDirectory(tempDirectory, () async {
+        await const WriteChangelogProcess().run(const Cmd(verbose: false), [
+          _pubspecContent(),
+          ChangeLogEntry(),
+          const IgnoredScopesTypesHashes(scopes: [], types: [], hashes: []),
+          NewVersion(version: Version.parse('1.3.0-rc.1+abc.17')),
+        ]);
+        expect(File('CHANGELOG.md').readAsStringSync(), contains('## v1.3.0-rc.1\n'));
+      }),
+    );
+
+    test(
       'cancels when required previous process values are missing',
       () => runInDirectory(tempDirectory, () async {
         ReleaseProcessResult result = await const WriteChangelogProcess().run(

@@ -29,7 +29,7 @@ class WriteChangelogProcess with ReleaseProcess, PubspecDependantReleaseProcess 
     _WriteChangelogProcessConfig config = _readConfig(pubspecContent);
     String? githubRepository = readGithubRepository(pubspecContent);
     Map<String, dynamic> data = {
-      'version': newVersion.version.buildName(includeBuild: false),
+      'version': newVersion.version.buildName(includePreRelease: true),
       'build': newVersion.version.build,
       'date': DateTime.now(),
       'repo': ?githubRepository,

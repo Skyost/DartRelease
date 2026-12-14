@@ -170,6 +170,18 @@ abcdef2 docs: update readme
       expect(entry['fix']?.single.isBreakingChange, isFalse);
     });
 
+    test('keeps distinct commits with identical descriptions, including breaking changes', () {
+      final entry = ChangeLogEntry.parseGitLog('''
+abcdef0 feat(ui): cleanup
+abcdef1 feat(api)!: cleanup
+abcdef1 feat(api)!: cleanup
+''');
+      expect(entry.changeCount, 2);
+      expect(entry.breakingChangeCount, 1);
+      expect(entry.bumpVersion(Version.parse('1.2.3')).toString(), '2.0.0');
+      expect(entry.filter(ignoredScopes: ['ui'])['feat']!.single.hash, 'abcdef1');
+    });
+
     test('counts breaking commits, not types', () {
       ChangeLogEntry entry = ChangeLogEntry.parseGitLog('abcdef0 feat!: first\nabcdef1 feat!: second\nabcdef2 fix: third');
 

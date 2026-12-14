@@ -129,7 +129,7 @@ class ChangeLogEntry with ReleaseProcessResultValue {
       _subEntries[commit.type!] = [commit];
     } else {
       for (ConventionalCommitWithHash commitWithHash in commitsOfType) {
-        if (commitWithHash.description == commit.description) {
+        if (commitWithHash.hash == commit.hash) {
           return;
         }
       }

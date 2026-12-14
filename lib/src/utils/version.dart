@@ -8,7 +8,7 @@ extension VersionUtils on Version {
     if (includePreRelease && preRelease.isNotEmpty) {
       output.write("-${preRelease.join('.')}");
     }
-    String build = this.build.join();
+    String build = this.build.join('.');
     if (includeBuild && build.trim().isNotEmpty) {
       output.write('+$build');
     }
