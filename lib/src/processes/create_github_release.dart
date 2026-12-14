@@ -33,7 +33,7 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
     }
 
     CommitPushResult? commitPushResult = findValue<CommitPushResult>(previousValues);
-    if (commitPushResult != null && !commitPushResult.pushed) {
+    if (commitPushResult == null || !commitPushResult.committed || !commitPushResult.pushed) {
       cmd.warning('Changes have not been pushed, skipping the Github release.');
       return const ReleaseProcessResultCancelled();
     }
@@ -53,6 +53,10 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
         ),
       );
     }
+    final commitHash = commitPushResult.commitHash;
+    if (commitHash == null || commitHash.isEmpty) {
+      return ReleaseProcessResultError(error: 'Cannot determine which release commit was pushed.');
+    }
     String? token = await _readGithubToken(cmd);
     if (token == null) {
       return ReleaseProcessResultError(
@@ -62,7 +66,6 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
     }
 
     Git git = Git(cmd: cmd);
-    String? commitHash = await git.findCurrentCommitHash();
     cmd.info('Creating a release on Github...');
     http.Response response = await http.post(
       Uri(
@@ -77,7 +80,7 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
       },
       body: jsonEncode({
         'tag_name': tagName,
-        'target_commitish': ?commitHash,
+        'target_commitish': commitHash,
         'name': 'v${newVersion.version.buildName(includePreRelease: true)}',
         'body': findValue<MarkdownEntryContent>(previousValues)?.content ?? '',
         'prerelease': newVersion.version.isPreRelease,
@@ -93,7 +96,7 @@ class CreateGithubReleaseProcess with ReleaseProcess, PubspecDependantReleasePro
     Map<String, dynamic> release = jsonDecode(response.body);
     cmd.success('Github release : ${release['html_url']}.');
     cmd.info('Fetching tags...');
-    bool fetchResult = await git.fetch(['--tags']);
+    bool fetchResult = await git.fetch(['--tags', readGitConfig(pubspecContent).remoteName]);
     if (fetchResult) {
       cmd.success('Done.');
     } else {

@@ -23,6 +23,14 @@ void main() {
     expect(result, isA<ReleaseProcessResultCancelled>());
   });
 
+  test('skips the Github release after declining the commit', () async {
+    final result = await const CreateGithubReleaseProcess().run(const _FailingQuestionCmd(), [
+      _pubspecContent(),
+      NewVersion(version: Version.parse('1.2.3')),
+    ]);
+    expect(result, isA<ReleaseProcessResultCancelled>());
+  });
+
   test('skips the Github release when the changes have not been pushed', () async {
     ReleaseProcessResult result = await const CreateGithubReleaseProcess().run(
       const _FailingQuestionCmd(),
@@ -53,21 +61,20 @@ void main() {
       if (status == 201) {
         expect(run.result, isA<ReleaseProcessResultSuccess<GithubReleaseCreated>>());
         expect(run.cmd.messages, contains('Github release : $url.'));
-        expect(run.cmd.commands, contains(equals(['git', 'fetch', '--tags'])));
+        expect(run.cmd.commands, contains(equals(['git', 'fetch', '--tags', 'origin'])));
       } else {
         expect(run.result, isA<ReleaseProcessResultError>());
         expect(run.cmd.messages.join('\n'), isNot(contains(url)));
-        expect(run.cmd.commands, isNot(contains(equals(['git', 'fetch', '--tags']))));
+        expect(run.cmd.commands, isNot(contains(equals(['git', 'fetch', '--tags', 'origin']))));
       }
     });
   }
 
-  test('targets the current commit and uses the same tag name as the other processes', () async {
+  test('targets the pushed commit and uses the same tag name as the other processes', () async {
     final _GithubReleaseRun run = await _runGithubRelease(
       previousValues: [
         _pubspecContent(tagPrefix: 'v'),
         NewVersion(version: Version.parse('1.2.3+4')),
-        const CommitPushResult(committed: true, pushed: true),
       ],
     );
 
@@ -174,7 +181,6 @@ Future<_GithubReleaseRun> _runGithubRelease({
       0,
       0,
       switch (arguments.first) {
-        'rev-parse' => '$_commitHash\n',
         'auth' => 'test-token\n',
         _ => '',
       },
@@ -184,7 +190,10 @@ Future<_GithubReleaseRun> _runGithubRelease({
   Map<String, dynamic> request = {};
   final ReleaseProcessResult result = await IOOverrides.runZoned(
     () => http.runWithClient(
-      () async => const CreateGithubReleaseProcess().run(cmd, previousValues),
+      () async => const CreateGithubReleaseProcess().run(cmd, [
+        ...previousValues,
+        const CommitPushResult(committed: true, pushed: true, commitHash: _commitHash),
+      ]),
       () => MockClient((httpRequest) async {
         expect(httpRequest.method, 'POST');
         expect(httpRequest.url.toString(), 'https://api.github.com/repos/Skyost/DartRelease/releases');

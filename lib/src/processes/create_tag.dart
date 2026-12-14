@@ -45,13 +45,13 @@ class CreateTagProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     }
     cmd.info('Creating a tag...');
     Git git = Git(cmd: cmd);
-    bool tagResult = await git.tag(tagName, message: 'v${newVersion.version.buildName(includePreRelease: true)}');
+    bool tagResult = await git.tag(tagName, target: commitPushResult!.commitHash, message: 'v${newVersion.version.buildName(includePreRelease: true)}');
     if (!tagResult) {
       return ReleaseProcessResultError(error: 'Tag creation failed.');
     }
     cmd.success('Done.');
     bool pushed = false;
-    if (commitPushResult!.pushed) {
+    if (commitPushResult.pushed) {
       if (cmd.askQuestion('Do you want to push the tag ?')) {
         cmd.info('Pushing the tag...');
         pushed = await git.push(remote: gitConfig.remoteName, refspec: tagName);

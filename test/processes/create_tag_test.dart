@@ -43,14 +43,14 @@ void main() {
     final ReleaseProcessResult result = await const CreateTagProcess().run(cmd, [
       pubspecContent(),
       NewVersion(version: Version.parse('2.0.0-beta.1+3')),
-      const CommitPushResult(committed: true, pushed: false),
+      const CommitPushResult(committed: true, pushed: false, commitHash: 'abc1234'),
     ]);
 
     final TagCreated tag = (result as ReleaseProcessResultSuccess<TagCreated>).value;
     expect(tag.name, '2.0.0-beta.1');
     expect(tag.pushed, isFalse);
     expect(cmd.commands, [
-      ['git', 'tag', '-a', '2.0.0-beta.1', '-m', 'v2.0.0-beta.1'],
+      ['git', 'tag', '-a', '2.0.0-beta.1', 'abc1234', '-m', 'v2.0.0-beta.1'],
     ]);
   });
 

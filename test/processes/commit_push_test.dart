@@ -12,7 +12,12 @@ void main() {
   }, '');
 
   /// Simulates a repository where `pubspec.lock` is ignored.
-  ProcessResult onRun(String executable, List<String> arguments) => ProcessResult(0, arguments.first == 'check-ignore' && arguments.last != 'pubspec.lock' ? 1 : 0, '', '');
+  ProcessResult onRun(String executable, List<String> arguments) {
+    if (arguments.first == 'rev-parse') {
+      return ProcessResult(0, 0, arguments.contains('--abbrev-ref') ? 'candidate\n' : 'abc1234\n', '');
+    }
+    return ProcessResult(0, arguments.first == 'check-ignore' && arguments.last != 'pubspec.lock' ? 1 : 0, '', '');
+  }
 
   test('does nothing when no file has been changed', () async {
     final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y']);
@@ -24,19 +29,22 @@ void main() {
     final ScriptedCmd cmd = ScriptedCmd(answers: ['y', 'y'], onRun: onRun);
     final ReleaseProcessResult result = await const CommitAndPushProcess().run(cmd, [
       pubspecContent(),
-      const MarkdownEntryContent(content: ''),
       const PubspecUpdated(newContent: ''),
       const SnapcraftUpdated(snapcraftPath: 'snap/snapcraft.yaml', newContent: ''),
+      const MarkdownEntryContent(content: ''),
     ]);
 
     final CommitPushResult value = (result as ReleaseProcessResultSuccess<CommitPushResult>).value;
     expect(value.committed, isTrue);
     expect(value.pushed, isTrue);
+    expect(value.commitHash, 'abc1234');
     expect(cmd.commands.where((command) => command[1] != 'check-ignore'), [
       ['git', 'diff', '--cached', '--quiet', 'HEAD', '--', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
       ['git', 'add', '--', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
       ['git', 'commit', '--only', '-m', 'chore(version): Updated version and changelog.', '--', 'pubspec.yaml', 'snap/snapcraft.yaml', 'CHANGELOG.md'],
-      ['git', 'push', 'origin', 'HEAD'],
+      ['git', 'rev-parse', 'HEAD'],
+      ['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
+      ['git', 'push', 'origin', 'abc1234:refs/heads/candidate'],
     ]);
   });
 
@@ -51,7 +59,7 @@ void main() {
       cmd.commands,
       containsAll([
         ['git', 'commit', '--only', '-m', 'chore: Release.', '--', 'CHANGELOG.md'],
-        ['git', 'push', 'upstream', 'master'],
+        ['git', 'push', 'upstream', 'abc1234:refs/heads/master'],
       ]),
     );
   });
@@ -63,7 +71,7 @@ void main() {
       const MarkdownEntryContent(content: ''),
     ]);
 
-    expect(cmd.commands.last, ['git', 'push', 'origin', 'main']);
+    expect(cmd.commands.last, ['git', 'push', 'origin', 'abc1234:refs/heads/main']);
   });
 
   test('commits without pushing when the user does not want to push', () async {

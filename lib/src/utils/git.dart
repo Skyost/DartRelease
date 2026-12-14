@@ -138,10 +138,10 @@ class Git {
   }
 
   /// Creates an annotated tag named [name].
-  Future<bool> tag(String name, {String? message}) async {
+  Future<bool> tag(String name, {String? message, String? target}) async {
     ProcessResult result = await cmd.run(
       executable: 'git',
-      arguments: ['tag', '-a', name, '-m', message ?? name],
+      arguments: ['tag', '-a', name, ?target, '-m', message ?? name],
     );
     return result.exitCode == 0;
   }

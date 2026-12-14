@@ -1,5 +1,8 @@
 import 'package:release/src/processes/commit_push.dart';
+import 'package:release/src/processes/create_github_release.dart';
+import 'package:release/src/processes/create_tag.dart';
 import 'package:release/src/processes/process.dart';
+import 'package:release/src/processes/pub_publish.dart';
 import 'package:release/src/release_options.dart';
 import 'package:release/src/utils/cmd.dart';
 import 'package:release/src/utils/files.dart';
@@ -56,20 +59,31 @@ class Release {
             results.add(partialResult);
           }
           if (stop) {
-            _rollback(cmd, results);
+            _handleFailure(cmd, results);
             return success;
           }
       }
     }
     if (!success) {
-      _rollback(cmd, results);
+      _handleFailure(cmd, results);
     }
     return success;
   }
 
-  /// Restores the files modified by the processes, if they have not been committed.
-  void _rollback(Cmd cmd, List<ReleaseProcessResultValue> results) {
-    if (results.whereType<CommitPushResult>().any((result) => result.committed)) {
+  /// Reports completed work after a partial release, or restores uncommitted files.
+  void _handleFailure(Cmd cmd, List<ReleaseProcessResultValue> results) {
+    if (options.dryRun) {
+      return;
+    }
+    final completed = [
+      for (final commit in results.whereType<CommitPushResult>())
+        if (commit.committed) commit.pushed ? 'Commit pushed' : 'Commit created locally',
+      for (final release in results.whereType<GithubReleaseCreated>()) 'GitHub release ${release.tagName} created',
+      for (final tag in results.whereType<TagCreated>()) 'Tag ${tag.name} ${tag.pushed ? 'pushed' : 'created locally'}',
+      if (results.whereType<PubPublished>().isNotEmpty) 'Package published',
+    ];
+    if (completed.isNotEmpty) {
+      cmd.warning('Release incomplete. Already completed: ${completed.join(', ')}.');
       return;
     }
     Map<String, String?> originalContents = {};

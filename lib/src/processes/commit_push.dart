@@ -61,18 +61,27 @@ class CommitAndPushProcess with ReleaseProcess, PubspecDependantReleaseProcess {
     const committed = CommitPushResult(committed: true, pushed: false);
     try {
       cmd.success('Done.');
-      if (!cmd.askQuestion('Do you want to push the changes ?')) {
-        return const ReleaseProcessResultSuccess(value: committed);
+      final hash = await git.findCurrentCommitHash();
+      if (hash == null) {
+        return ReleaseProcessResultError(error: 'Cannot determine the release commit.', partialResult: committed);
       }
+      if (!cmd.askQuestion('Do you want to push the changes ?')) {
+        return ReleaseProcessResultSuccess(value: CommitPushResult(committed: true, pushed: false, commitHash: hash));
+      }
+      final branch = gitConfig.branch ?? await git.findCurrentBranch();
+      if (branch == null) {
+        return ReleaseProcessResultError(error: 'Cannot determine the branch to push.', partialResult: committed);
+      }
+      final refspec = '$hash:refs/heads/$branch';
       cmd.info('Pushing...');
-      if (!await git.push(remote: gitConfig.remoteName, refspec: gitConfig.pushRefspec)) {
+      if (!await git.push(remote: gitConfig.remoteName, refspec: refspec)) {
         return ReleaseProcessResultError(
-          error: 'Push failed. The release commit is still available locally. Retry with `git push ${gitConfig.remoteName} ${gitConfig.pushRefspec}`.',
+          error: 'Push failed. The release commit is still available locally. Retry with `git push ${gitConfig.remoteName} $refspec`.',
           partialResult: committed,
         );
       }
       cmd.success('Done.');
-      return const ReleaseProcessResultSuccess(value: CommitPushResult(committed: true, pushed: true));
+      return ReleaseProcessResultSuccess(value: CommitPushResult(committed: true, pushed: true, commitHash: hash));
     } catch (error, stackTrace) {
       return ReleaseProcessResultError(error: error, stackTrace: stackTrace, partialResult: committed);
     }
@@ -114,9 +123,13 @@ class CommitPushResult with ReleaseProcessResultValue {
   /// Whether the changes were pushed.
   final bool pushed;
 
+  /// The release commit used for the push and subsequent tags.
+  final String? commitHash;
+
   /// Creates a new [CommitPushResult] instance.
   const CommitPushResult({
     required this.committed,
     required this.pushed,
+    this.commitHash,
   });
 }
