@@ -39,9 +39,9 @@ void main() {
 
   Future<ProcessResult> release([List<String> args = const []]) => run('dart', [cli.path, '--yes', ...args]);
 
-  Future<void> reject(String hook) async {
+  Future<void> reject(String hook, {String script = 'exit 1'}) async {
     final file = File('${directory.path}/.git/hooks/$hook');
-    file.writeAsStringSync('#!/bin/sh\nexit 1\n');
+    file.writeAsStringSync('#!/bin/sh\n$script\n');
     if (!Platform.isWindows) {
       expect((await run('chmod', ['+x', file.path])).exitCode, 0);
     }
@@ -89,6 +89,17 @@ void main() {
     expect(await git(['show', 'origin/main:pubspec.yaml']), contains('version: 1.2.3'));
     expect(await git(['status', '--porcelain']), isEmpty);
     expect(await git(['tag']), '1.2.3');
+  });
+
+  test('a rejected tag push reports both the pushed commit and the local tag', () async {
+    await reject('pre-push', script: 'if grep -q "^refs/tags/"; then exit 1; fi');
+    final result = await release();
+    expect(result.exitCode, 1, reason: '${result.stdout}\n${result.stderr}');
+    expect(result.stderr, contains('git push origin refs/tags/1.2.4'));
+    expect(result.stdout, contains('Commit pushed, Tag 1.2.4 created locally'));
+    expect(await git(['rev-list', '-1', '1.2.4']), await git(['rev-parse', 'origin/main']));
+    expect(await git(['--git-dir=${remote.path}', 'tag']), '1.2.3');
+    expect(await git(['status', '--porcelain']), isEmpty);
   });
 
   test('invalid selections fail before running even the first selected step', () async {

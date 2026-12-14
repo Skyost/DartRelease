@@ -50,24 +50,32 @@ class CreateTagProcess with ReleaseProcess, PubspecDependantReleaseProcess {
       return ReleaseProcessResultError(error: 'Tag creation failed.');
     }
     cmd.success('Done.');
-    bool pushed = false;
-    if (commitPushResult.pushed) {
-      if (cmd.askQuestion('Do you want to push the tag ?')) {
-        cmd.info('Pushing the tag...');
-        pushed = await git.push(remote: gitConfig.remoteName, refspec: tagName);
-        if (!pushed) {
-          return ReleaseProcessResultError(error: 'Tag push failed.');
-        }
-        cmd.success('Done.');
-      }
-    } else {
+    final localTag = TagCreated(version: newVersion.version, name: tagName);
+    if (!commitPushResult.pushed) {
       cmd.info('Don\'t forget to push the tag along with your changes (eg. `git push --follow-tags`).');
+      return ReleaseProcessResultSuccess(value: localTag);
     }
+    final ref = 'refs/tags/$tagName';
+    try {
+      if (!cmd.askQuestion('Do you want to push the tag ?')) {
+        return ReleaseProcessResultSuccess(value: localTag);
+      }
+      cmd.info('Pushing the tag...');
+      if (!await git.push(remote: gitConfig.remoteName, refspec: ref)) {
+        return ReleaseProcessResultError(
+          error: 'Tag push failed. Retry with `git push ${gitConfig.remoteName} $ref`.',
+          partialResult: localTag,
+        );
+      }
+    } catch (error, stackTrace) {
+      return ReleaseProcessResultError(error: error, stackTrace: stackTrace, partialResult: localTag);
+    }
+    cmd.success('Done.');
     return ReleaseProcessResultSuccess(
       value: TagCreated(
         version: newVersion.version,
         name: tagName,
-        pushed: pushed,
+        pushed: true,
       ),
     );
   }

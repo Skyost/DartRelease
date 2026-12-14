@@ -37,7 +37,14 @@ previous ones have produced (eg. the new version), and is skipped when it has no
 | `create-tag`                      | Asks to create a tag (and to push it, if the commit has been pushed).                                                                                          | Nothing has been committed, or a Github release has been created. |
 | `pub-publish`                     | Asks to publish the package with `dart pub publish`.                                                                                                           | The _pubspec.yaml_ contains `publish_to: none`.                  |
 
-If a process fails before the changes are committed, the modified files are restored.
+If a process fails before the commit succeeds, `release` restores the modified files.
+If the commit itself fails, it also clears only the changes it staged.
+If a push fails, the commit or tag stays available locally. The error message includes the Git
+command to retry the push.
+
+After a partial release, check the summary before retrying. For example, if Github rejects the
+release, `--yes` can still push a tag and publish the package. The command exits with code `1`
+and lists the steps that succeeded.
 
 > [!NOTE]  
 > The changelog is generated from your commit messages, which must follow the

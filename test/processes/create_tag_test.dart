@@ -72,7 +72,7 @@ void main() {
     expect((result as ReleaseProcessResultSuccess<TagCreated>).value.pushed, isTrue);
     expect(cmd.commands, [
       ['git', 'tag', '-a', 'v1.2.3', '-m', 'v1.2.3'],
-      ['git', 'push', 'upstream', 'v1.2.3'],
+      ['git', 'push', 'upstream', 'refs/tags/v1.2.3'],
     ]);
   });
 
